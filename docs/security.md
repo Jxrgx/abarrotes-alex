@@ -235,7 +235,9 @@ códigos de dominio y mensajes en español.
 
 ## 16. Dependencias (`npm audit`, 9A)
 
-- **Runtime: 0 vulnerabilidades** (`npm audit --omit=dev`). Next.js 16.4.4, React 19.3.0,
+- **Runtime: 0 vulnerabilidades** (`npm audit --omit=dev`, 2026-12-11). Next.js 16.4.5 (corrige
+  GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8, GHSA-7qx7-33qx-rqx2, GHSA-f3mh-rxg3-f5g2,
+  GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj y GHSA-vvgp-ww4w-46vf, que afectaban a 16.4.4), React 19.3.0,
   `@supabase/supabase-js` 2.118.0, `@supabase/ssr` 0.12.7, sharp 0.35.5, zod 4.6.7 (≥ 4.6.6,
   corrige el agotamiento de memoria con colecciones enormes).
 - 22 avisos (9 altos) **solo en herramientas de desarrollo**: puppeteer-core (pruebas E2E:
