@@ -63,6 +63,12 @@
   --color-destructive-strong: var(--destructive-strong);
   --color-destructive-soft: var(--destructive-soft);
 
+  /* Acción «Realizar pedido por WhatsApp» (Fase 11) */
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-foreground: var(--whatsapp-foreground);
+  --color-whatsapp-hover: var(--whatsapp-hover);
+  --color-whatsapp-active: var(--whatsapp-active);
+
   /* Gráficas y sidebar (panel administrativo futuro) */
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -146,6 +152,16 @@
   --destructive-foreground: #ffffff;
   --destructive-strong: #b42318;
   --destructive-soft: #fef3f2;
+
+  /*
+   * WhatsApp (Fase 11): ÚNICA acción verde de la tienda (pedido por WhatsApp). Verde
+   * oscuro de la escala success para que el texto blanco pase AA: #067647 = 5.7:1.
+   * No usar como color de marca ni en otros botones.
+   */
+  --whatsapp: #067647;
+  --whatsapp-foreground: #ffffff;
+  --whatsapp-hover: #085d3a; /* 8.0:1 */
+  --whatsapp-active: #074d31;
 
   --chart-1: #155eef;
   --chart-2: #528bff;

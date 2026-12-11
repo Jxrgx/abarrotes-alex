@@ -20,9 +20,12 @@ export const ORDER_PERIOD_LABELS: Record<OrderPeriod, string> = {
 /** "pendientes" agrupa los estados que requieren operación. */
 export type OrderStatusFilter = OrderStatus | "pendientes";
 
+/** "por-acordar" = pedidos de WhatsApp sin modalidad definida (delivery_type NULL). */
+export type OrderDeliveryFilter = DeliveryType | "por-acordar";
+
 export type OrderFilters = {
   status: OrderStatusFilter | null;
-  delivery: DeliveryType | null;
+  delivery: OrderDeliveryFilter | null;
   period: OrderPeriod;
   q: string;
   page: number;
@@ -38,7 +41,10 @@ export function parseOrderFilters(params: Params): OrderFilters {
   const page = Number.parseInt(first(params.page), 10);
   return {
     status: status === "pendientes" || (Constants.public.Enums.order_status as readonly string[]).includes(status) ? (status as OrderStatusFilter) : null,
-    delivery: (Constants.public.Enums.delivery_type as readonly string[]).includes(delivery) ? (delivery as DeliveryType) : null,
+    delivery:
+      delivery === "por-acordar" || (Constants.public.Enums.delivery_type as readonly string[]).includes(delivery)
+        ? (delivery as OrderDeliveryFilter)
+        : null,
     period: (ORDER_PERIODS as readonly string[]).includes(period) ? (period as OrderPeriod) : "todos",
     q: sanitizeOrderSearch(first(params.q)),
     page: Number.isFinite(page) && page >= 1 ? page : 1,

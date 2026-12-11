@@ -57,10 +57,7 @@ try {
   await go("/carrito");
   await sleep(1200);
   check("carrito con API caída → «No pudimos cargar tu carrito» y Reintentar", /No pudimos cargar tu carrito/.test(await mainText(page)));
-  await go("/checkout");
-  await sleep(1200);
-  text = await mainText(page);
-  check("checkout con Supabase caído → no permite enviar y explica el problema", !/Confirmar pedido/.test(text) || (await page.evaluate(() => { const b = document.querySelector("main form button[type=submit]"); return !b || b.disabled; })), text.slice(0, 200));
+  check("carrito con API caída → sin «Realizar pedido por WhatsApp» (no se puede registrar sin precios validados)", !(await page.evaluate(() => [...document.querySelectorAll("main button")].some((b) => /pedido por WhatsApp/.test(b.textContent) && !b.disabled))));
   for (const path of ["/admin", "/admin/pedidos", "/admin/productos", "/admin/categorias", "/admin/promociones"]) {
     await go(path);
     text = await mainText(page);

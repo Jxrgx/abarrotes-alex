@@ -11,7 +11,7 @@ import { listAdminOrders } from "@/lib/admin/orders";
 import { loadAdminSection } from "@/lib/admin/load";
 import { formatBusinessDateTime } from "@/lib/datetime";
 import { formatCents } from "@/lib/format";
-import { DELIVERY_TYPE_LABELS } from "@/lib/orders/status";
+import { deliveryTypeLabel, PENDING_CUSTOMER_LABEL } from "@/lib/orders/status";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Pedidos" };
@@ -86,14 +86,14 @@ async function OrdersSection({ searchParams }: Pick<PageProps<"/admin/pedidos">,
             {rows.map((order) => (
               <tr key={order.id}>
                 <td className="font-semibold tabular-nums">{order.folio}</td>
-                <td className="max-w-56 truncate">{order.customerName}</td>
-                <td className="text-muted-foreground">{DELIVERY_TYPE_LABELS[order.deliveryType]}</td>
+                <td className={cn("max-w-56 truncate", !order.customerName && "text-subtle-foreground")}>{order.customerName ?? PENDING_CUSTOMER_LABEL}</td>
+                <td className="text-muted-foreground">{deliveryTypeLabel(order.deliveryType)}</td>
                 <td className="text-right tabular-nums">
                   {formatCents(order.totalCents)}
                   {order.shippingPending && <span className="block text-xs text-subtle-foreground">+ envío</span>}
                 </td>
                 <td>
-                  <OrderStatusBadge status={order.status} />
+                  <OrderStatusBadge status={order.status} source={order.source} />
                 </td>
                 <td className="whitespace-nowrap text-muted-foreground tabular-nums">{formatBusinessDateTime(order.createdAt, todayStart)}</td>
                 <td className="w-px">
@@ -112,15 +112,15 @@ async function OrdersSection({ searchParams }: Pick<PageProps<"/admin/pedidos">,
           <AdminCardList label="Pedidos">
             {rows.map((order) => (
               <li key={order.id}>
-                <Link href={`/admin/pedidos/${order.id}`} aria-label={`Pedido ${order.folio}, ${order.customerName}`} className="flex items-center gap-3 px-4 py-3 hover:bg-background-secondary">
+                <Link href={`/admin/pedidos/${order.id}`} aria-label={`Pedido ${order.folio}, ${order.customerName ?? `cliente ${PENDING_CUSTOMER_LABEL.toLowerCase()}`}`} className="flex items-center gap-3 px-4 py-3 hover:bg-background-secondary">
                   <span className="min-w-0 flex-1 space-y-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold tabular-nums">{order.folio}</span>
-                      <OrderStatusBadge status={order.status} />
+                      <OrderStatusBadge status={order.status} source={order.source} />
                     </span>
-                    <span className="block truncate text-sm">{order.customerName}</span>
+                    <span className={cn("block truncate text-sm", !order.customerName && "text-subtle-foreground")}>{order.customerName ?? `Cliente: ${PENDING_CUSTOMER_LABEL}`}</span>
                     <span className="block text-xs text-subtle-foreground">
-                      {DELIVERY_TYPE_LABELS[order.deliveryType]} · {formatBusinessDateTime(order.createdAt, todayStart)}
+                      {deliveryTypeLabel(order.deliveryType)} · {formatBusinessDateTime(order.createdAt, todayStart)}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">

@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { controlClassName } from "@/components/ui/field";
 import { ORDER_PERIOD_LABELS, ORDER_PERIODS, type OrderFilters } from "@/lib/admin/order-filters";
-import { DELIVERY_TYPE_LABELS, ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/orders/status";
+import { DELIVERY_TYPE_LABELS, ORDER_STATUS_LABELS, type OrderStatus, PENDING_DELIVERY_LABEL } from "@/lib/orders/status";
 import { cn } from "@/lib/utils";
 
 const STATUSES = Object.keys(ORDER_STATUS_LABELS) as OrderStatus[];
@@ -48,7 +48,8 @@ export function OrderFiltersForm({ filters, active }: { filters: OrderFilters; a
           <option value="pendientes">Pendientes</option>
           {STATUSES.map((status) => (
             <option key={status} value={status}>
-              {ORDER_STATUS_LABELS[status]}
+              {/* new = «Pendiente de contacto» en pedidos de WhatsApp (Fase 11). */}
+              {status === "new" ? "Nuevo / Pendiente de contacto" : ORDER_STATUS_LABELS[status]}
             </option>
           ))}
         </FilterSelect>
@@ -56,6 +57,7 @@ export function OrderFiltersForm({ filters, active }: { filters: OrderFilters; a
           <option value="">Toda entrega</option>
           <option value="delivery">{DELIVERY_TYPE_LABELS.delivery}</option>
           <option value="pickup">{DELIVERY_TYPE_LABELS.pickup}</option>
+          <option value="por-acordar">{PENDING_DELIVERY_LABEL}</option>
         </FilterSelect>
         <FilterSelect id="pedidos-periodo" name="periodo" label="Fecha" defaultValue={filters.period} onChange={submit} className="lg:w-48">
           {ORDER_PERIODS.map((period) => (

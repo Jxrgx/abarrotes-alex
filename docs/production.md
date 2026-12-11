@@ -718,3 +718,55 @@ Ver [notifications.md](notifications.md). Pasos externos, en orden:
 
 El copy "¡Pedido recibido!" y WhatsApp opcional deben publicarse **junto con** los pasos 2–5:
 sin ellos el pedido se registra, pero el dueño no recibe aviso.
+
+## 25. Pedido por WhatsApp (Fase 11) + Next.js 16.4.5
+
+Ver [whatsapp-order-flow.md](whatsapp-order-flow.md). **Requiere autorización del dueño
+antes de cada paso remoto.** Dos commits: (1) Next.js 16.4.5 (seguridad), (2) Fase 11.
+
+### Despliegue
+
+1. **Dry-run** (2026-12-11: OK): `npx supabase db push --remote --dry-run` lista **solo**
+   `20261211000100_whatsapp_order_flow.sql` (sin seeds ni roles).
+2. **Opcional, antes**: desplegar solo el commit de Next.js 16.4.5 (independiente de la base)
+   y comprobar el sitio (tienda, login del panel, guardar un producto sin cambios, pedidos).
+3. **Aplicar la migración** (`npx supabase db push --remote`). Solo estructura: no modifica
+   pedidos, productos, precios, promociones ni folios; toda escritura vive dentro de
+   funciones. Los pedidos existentes quedan `source = 'checkout'`. Compatible con la app
+   desplegada: `create_order`, `update_order_status`, `admin_dashboard` y
+   `claim_order_push` conservan firma y respuesta (solo se agregan claves); el checkout
+   anterior sigue registrando pedidos durante la ventana.
+4. **Verificación de solo lectura** (SQL editor):
+   - `select source, count(*) from orders group by 1;` → todos `checkout`.
+   - `select proname from pg_proc where proname in ('create_whatsapp_order','confirm_order','set_order_shipping');` → 3 filas.
+   - `select count(*) from order_shipping_history;` → 0.
+5. **Desplegar la app** (Vercel, sin variables nuevas). Pestañas abiertas con la versión
+   anterior siguen funcionando: `/api/pedidos` acepta temporalmente su formato y conserva
+   sus datos.
+6. **Prueba física autorizada** (Android e iPhone, navegador y PWA): un pedido real
+   controlado, apertura de WhatsApp, vuelta al comprobante, push «Nueva solicitud de
+   pedido», panel en vivo, «Confirmar pedido», «Registrar envío». **Consume un folio**;
+   cancelarlo al terminar si no es un pedido real.
+7. **~1 semana después** (deploy: 2026-12-11 → revisar hacia el 2026-12-18; no antes de
+   confirmar que no llegan requests con el formato anterior): retirar la compatibilidad con el checkout anterior
+   (`legacy-checkout.ts`, `INVALID_CHECKOUT_DATA`, límite de 16 KB) y, en otra migración,
+   revocar `create_order` a `anon`.
+
+### Reversión
+
+- **App** (Vercel → Deployments → *Promote/Instant Rollback* al deploy anterior): no
+  requiere revertir la migración. La app anterior sigue creando pedidos del checkout. Con
+  pedidos de WhatsApp ya registrados, la app anterior los muestra sin nombre ni modalidad y
+  solo puede cancelarlos (`ORD03` al avanzar): atenderlos por WhatsApp y volver a
+  desplegar la versión nueva.
+- **Solo Next.js**: revertir el commit de 16.4.5 (vuelve a 16.4.4 con los 7 avisos).
+- **Migración**: no se recomienda revertirla con pedidos de WhatsApp existentes (tienen
+  NULL donde la estructura anterior exige datos). Si fuera indispensable y **no** hay
+  pedidos `source = 'whatsapp'`: migración nueva que elimine `set_order_shipping`,
+  `confirm_order`, `create_whatsapp_order`, `order_shipping_history`,
+  `private.parse_shipping_cost`, `private.validate_order_cart` y los constraints nuevos,
+  restaure `NOT NULL` y `orders_delivery_address`, recree las versiones anteriores de
+  `order_status_transition_allowed`, `validate_order_status_transition` (trigger solo
+  `of status`), `update_order_status`, `order_receipt`, `admin_dashboard` y
+  `claim_order_push`, y por último elimine `orders.source` y el tipo `order_source`.
+  Preparar y probar en PGlite antes de usarla.

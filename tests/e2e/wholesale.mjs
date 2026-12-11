@@ -131,32 +131,24 @@ try {
   check("localStorage guarda solo productId y quantity (sin precios)", /"quantity":12/.test(stored) && !/price|Price|pricing|Cents/.test(stored), stored);
   check("carrito 390: sin desbordamiento", !(await overflow(page)));
 
-  console.log("== Checkout (interceptado)");
-  await page.goto(`${BASE}/checkout`, { waitUntil: "networkidle0" });
-  await page.waitForSelector("#checkout-nombre", { timeout: 15000 }).catch(() => null);
-  const summaryText = await page.evaluate(() => document.getElementById("checkout-resumen")?.closest("section")?.innerText.replace(/\s+/g, " ") ?? "");
-  check("resumen: etiqueta discreta «Mayoreo · $17.00 c/u» y $204.00", /Mayoreo · \$17\.00 c\/u/.test(summaryText) && /\$204\.00/.test(summaryText), summaryText.slice(0, 300));
-  await page.evaluate(() => [...document.querySelectorAll("main input[type=radio]")].find((r) => r.value === "pickup")?.click());
-  await sleep(300);
-  await page.type("#checkout-nombre", "Cliente Sintético");
-  await page.type("#checkout-telefono", "5500000000");
-  await page.evaluate(() => document.querySelector("main form button[type=submit]")?.click());
+  console.log("== Pedido por WhatsApp (petición interceptada y abortada)");
+  await page.evaluate(() => [...document.querySelectorAll("main button")].find((b) => /Realizar pedido por WhatsApp/.test(b.textContent))?.click());
   await sleep(800);
   const item = orderBody?.items?.[0] ?? {};
   check("el pedido enviado lleva solo ids y cantidades (sin precio ni tipo) y el subtotal visto (comparación)", orderRequests === 1 && JSON.stringify(Object.keys(item).sort()) === JSON.stringify(["productId", "quantity"]) && item.quantity === 12 && orderBody.expectedSubtotalCents === 20400, orderBody && { keys: Object.keys(item), expected: orderBody.expectedSubtotalCents });
   await page.evaluate(() => localStorage.clear());
 
-  console.log("== Confirmación (comprobante sintético en sessionStorage)");
+  console.log("== Comprobante (sintético en localStorage)");
   await page.evaluate(() => {
     const receipt = {
-      orderId: "f9000000-0000-4000-8000-000000000001", folio: "ALEX-QA0001", status: "new", createdAt: new Date().toISOString(),
-      deliveryType: "pickup", paymentMethod: "cash", subtotalCents: 6000, shippingCents: null, totalCents: 6000, replayed: false,
+      orderId: "f9000000-0000-4000-8000-000000000001", folio: "ALEX-990001", status: "new", source: "whatsapp", createdAt: new Date().toISOString(),
+      deliveryType: null, paymentMethod: null, subtotalCents: 6000, shippingCents: null, totalCents: 6000, replayed: false,
       branch: { name: "Abarrotes Alex - Concepción Durán", whatsappNumber: null },
       items: [{ productId: "f0000000-0000-4000-8000-000000000001", name: "Globito", presentation: "220 g", unitPriceCents: 2000, quantity: 3, subtotalCents: 6000, pricingType: "wholesale" }],
     };
-    sessionStorage.setItem("abarrotes-alex:order-confirmations", JSON.stringify({ "ALEX-QA0001": { receipt, contact: { name: "Cliente Sintético" }, savedAt: Date.now() } }));
+    localStorage.setItem("abarrotes-alex:order-receipts", JSON.stringify({ "ALEX-990001": { receipt, savedAt: Date.now() } }));
   });
-  await page.goto(`${BASE}/pedido/ALEX-QA0001`, { waitUntil: "networkidle0" });
+  await page.goto(`${BASE}/pedido/ALEX-990001`, { waitUntil: "networkidle0" });
   check("confirmación: «Precio mayoreo · $20.00 c/u» desde el snapshot", /Precio mayoreo · \$20\.00 c\/u/.test(await mainText(page)));
   await screenshot(page, "mayoreo-confirmacion-390.png", { fullPage: true });
 

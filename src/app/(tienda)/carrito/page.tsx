@@ -16,7 +16,7 @@ export default function CartPage() {
     <div className="page-container py-6 md:py-8">
       <div className="mb-4 md:mb-6">
         <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Tu pedido</h1>
-        <p className="mt-1 text-muted-foreground">Revisa los productos y ajusta las cantidades antes de continuar.</p>
+        <p className="mt-1 text-muted-foreground">Revisa los productos y ajusta las cantidades antes de enviar tu pedido por WhatsApp.</p>
       </div>
       <CartView />
     </div>

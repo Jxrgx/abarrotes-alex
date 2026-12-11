@@ -1,5 +1,6 @@
-// QA de la tienda (Fase 9B): inicio, catálogo, búsqueda, búsqueda instantánea, carrito,
-// checkout y confirmación, como cliente en móvil y desktop. SIN credenciales.
+// QA de la tienda (Fase 9B): inicio, catálogo, búsqueda, búsqueda instantánea y carrito,
+// como cliente en móvil y desktop. SIN credenciales. El pedido por WhatsApp (Fase 11) está
+// en tests/e2e/whatsapp-order.mjs.
 //
 // SEGURIDAD DE DATOS: toda petición del navegador a /api/pedidos se INTERCEPTA y se
 // responde con un mock; nunca llega al servidor, así que no se crea ningún pedido ni se
@@ -9,7 +10,6 @@
 import { BASE, check, launch, mainText, metrics, newPage, relevantConsole, sleep, summary } from "./lib.mjs";
 
 const browser = await launch();
-const MOCK_FOLIO = "ALEX-999999";
 let realOrderRequests = 0;
 let mockedOrderRequests = 0;
 
@@ -256,9 +256,7 @@ await page.reload({ waitUntil: "networkidle0" });
 await sleep(1000);
 cartText = await mainText(page);
 check("producto inexistente → marcado como no disponible", /no (está )?disponible|ya no está/i.test(cartText), cartText.slice(0, 300));
-await page.goto(`${BASE}/checkout`, { waitUntil: "networkidle0" });
-await sleep(800);
-check("checkout bloquea el envío con un producto no disponible", await page.evaluate(() => { const b = [...document.querySelectorAll("main button[type=submit]")][0]; return !b || b.disabled || b.getAttribute("aria-disabled") === "true"; }) || /no disponible|Revisa tu carrito/i.test(await mainText(page)));
+check("«Realizar pedido por WhatsApp» bloqueado con un producto no disponible", await page.evaluate(() => Boolean([...document.querySelectorAll("main button")].find((b) => /pedido por WhatsApp/.test(b.textContent))?.disabled)));
 // Storage corrupto
 for (const corrupt of ["{no json", JSON.stringify({ version: 9, items: [] }), JSON.stringify({ version: 1, branchId: "x", items: "no" })]) {
   await page.evaluate((value) => localStorage.setItem("abarrotes-alex:cart", value), corrupt);
@@ -277,122 +275,14 @@ check("/api/carrito caído → mensaje con Reintentar (productos conservados)", 
 await ctx.close();
 
 // ---------------------------------------------------------------------------
-console.log("== Checkout (mock de /api/pedidos: nada llega al servidor)");
+// Pedido por WhatsApp (Fase 11): registro, errores, apertura de WhatsApp y recuperación se
+// prueban en tests/e2e/whatsapp-order.mjs (modo fixture, /api/pedidos y wa.me simulados).
+console.log("== /checkout (eliminado en la Fase 11)");
 ctx = await browser.createBrowserContext();
 page = await newPage(ctx, 390);
-let lastBody = null;
-let mode = "invalid";
-await guard(page, {
-  pedidos: (body) => {
-    lastBody = body;
-    if (mode === "abort") return "abort";
-    if (mode === "server") return { status: 500, body: { error: { code: "SERVER_ERROR", message: "x" } } };
-    if (mode === "invalid") return { status: 400, body: { error: { code: "INVALID_CHECKOUT_DATA", message: "x", fields: ["customer.phone"] } } };
-    const items = body.items.map((item, index) => ({ productId: item.productId, name: index === 0 ? "Café de olla «ñandú» & cía" : "Agua natural", presentation: "1 L", unitPriceCents: 1500, quantity: item.quantity, subtotalCents: 1500 * item.quantity }));
-    const subtotal = items.reduce((sum, item) => sum + item.subtotalCents, 0);
-    return {
-      delay: 1200,
-      status: 201,
-      body: { order: { orderId: "00000000-0000-4000-8000-000000000999", folio: MOCK_FOLIO, status: "new", createdAt: new Date().toISOString(), deliveryType: body.delivery.type, paymentMethod: "cash", subtotalCents: subtotal, shippingCents: null, totalCents: subtotal, replayed: false, branch: { name: "Sucursal Sintética", whatsappNumber: "5215500000000" }, items } },
-    };
-  },
-});
 await page.goto(`${BASE}/checkout`, { waitUntil: "networkidle0" });
-check("checkout vacío → invita a ver productos", /Tu carrito está vacío/.test(await mainText(page)));
-await add("agua");
-await add("leche entera");
-await page.goto(`${BASE}/checkout`, { waitUntil: "networkidle0" });
-await page.waitForSelector("#checkout-nombre", { timeout: 15000 });
-const attrs = await page.evaluate(() => Object.fromEntries(["#checkout-nombre", "#checkout-telefono", "#checkout-efectivo"].map((s) => { const e = document.querySelector(s); return [s, `${e.type}|${e.inputMode}|${e.autocomplete}`]; })));
-check("autocomplete / inputmode (name, tel, decimal)", attrs["#checkout-nombre"].includes("name") && attrs["#checkout-telefono"] === "tel|tel|tel-national" && attrs["#checkout-efectivo"].includes("decimal"), attrs);
-check("resumen con envío por confirmar", /por confirmar/i.test(await mainText(page)));
-const submit = () => page.evaluate(() => document.querySelector("main form button[type=submit]")?.click());
-await submit();
-await sleep(500);
-check("enviar vacío → errores y foco en el primer campo inválido", (await page.evaluate(() => document.activeElement?.id)) === "checkout-nombre" && mockedOrderRequests === 0);
-check("campos inválidos con aria-invalid y mensaje asociado", await page.evaluate(() => { const e = document.querySelector("#checkout-nombre"); return e.getAttribute("aria-invalid") === "true" && (e.getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.textContent.trim()); }));
-await page.type("#checkout-nombre", "Cliente QA Ñandú");
-await page.type("#checkout-telefono", "12");
-await submit();
-await sleep(400);
-check("teléfono inválido → foco en teléfono", (await page.evaluate(() => document.activeElement?.id)) === "checkout-telefono");
-await page.click("#checkout-telefono", { clickCount: 3 });
-await page.type("#checkout-telefono", "5500000000");
-const deliveryVisible = () => page.evaluate(() => Boolean(document.querySelector("#checkout-direccion")?.checkVisibility()));
-const chooseDelivery = (type) => page.evaluate((t) => { const radio = [...document.querySelectorAll("main input[type=radio]")].find((r) => r.value === t); radio?.click(); return Boolean(radio); }, type);
-await chooseDelivery("pickup");
-await sleep(200);
-const pickupHidesAddress = !(await deliveryVisible());
-await chooseDelivery("delivery");
-await sleep(200);
-check("recoger oculta la dirección; domicilio la muestra", pickupHidesAddress && (await deliveryVisible()));
-await submit();
-await sleep(400);
-check("domicilio sin dirección → foco en Dirección", (await page.evaluate(() => document.activeElement?.id)) === "checkout-direccion");
-await page.type("#checkout-direccion", "Calle Sintética 123");
-await page.type("#checkout-colonia", "Centro");
-await page.type("#checkout-referencias", "Portón azul, entre 1 y 2");
-await page.type("#checkout-efectivo", "1");
-await page.keyboard.press("Tab");
-await submit();
-await sleep(400);
-check("efectivo menor al total → error en efectivo", (await page.evaluate(() => document.activeElement?.id)) === "checkout-efectivo" && mockedOrderRequests === 0);
-await page.click("#checkout-efectivo", { clickCount: 3 });
-await page.type("#checkout-efectivo", "500");
-await sleep(300);
-check("cambio aproximado visible con efectivo mayor", /cambio/i.test(await mainText(page)));
-await page.type("#checkout-notas", "Sin bolsa; tocar el timbre 🔔");
-check("checkout 360px sin overflow", !(await metrics(page)).overflowX);
-for (const [width, height, label] of [[320, 640, "320px"], [720, 450, "zoom 200% (720×450)"]]) {
-  await page.setViewport({ width, height });
-  await sleep(300);
-  const reachable = await page.evaluate(() => { const b = document.querySelector("main form button[type=submit]"); b?.scrollIntoView({ block: "center" }); const r = b?.getBoundingClientRect(); return Boolean(r && r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight); });
-  check(`checkout ${label}: sin overflow y botón de envío alcanzable`, !(await metrics(page)).overflowX && reachable);
-}
-await page.setViewport({ width: 390, height: 844 });
-// Error del servidor por campo (mock): foco en teléfono y carrito intacto.
-mode = "invalid";
-await submit();
-await sleep(800);
-check("INVALID_CHECKOUT_DATA del servidor → foco en el campo señalado", (await page.evaluate(() => document.activeElement?.id)) === "checkout-telefono" && mockedOrderRequests === 1);
-check("el request no incluye precios del cliente (solo ids y cantidades)", lastBody && lastBody.items.every((item) => Object.keys(item).sort().join() === "productId,quantity"));
-mode = "abort";
-await submit();
-await sleep(800);
-check("error de red → mensaje con reintento y carrito conservado", /conexión|red|intentar/i.test(await mainText(page)) && /2 productos/.test(await cartCount(page)));
-const attemptId = lastBody.clientRequestId;
-mode = "server";
-await submit();
-await sleep(800);
-check("reintento usa el mismo clientRequestId (idempotencia)", lastBody.clientRequestId === attemptId);
-check("error 500 → mensaje genérico, sin detalles técnicos", !/SERVER_ERROR|stack|postgres/i.test(await mainText(page)));
-mode = "ok";
-await submit();
-await sleep(300);
-check("estado de envío visible (botón deshabilitado/ocupado)", await page.evaluate(() => { const b = document.querySelector("main form button[type=submit]"); return Boolean(b?.disabled || b?.getAttribute("aria-busy") === "true" || b?.getAttribute("aria-disabled") === "true"); }));
-await page.waitForFunction((folio) => location.pathname === `/pedido/${folio}`, { timeout: 15000 }, MOCK_FOLIO).catch(() => null);
-await sleep(800);
-
-console.log("== Confirmación (comprobante sintético)");
-const confirmation = await mainText(page);
-check("confirmación con folio, productos y total", confirmation.includes(MOCK_FOLIO) && confirmation.includes("Agua natural") && /Total/.test(confirmation));
-check("carrito vacío tras el pedido", !/\d+ productos?/.test(await cartCount(page)) || /0 productos|vacío/.test(await cartCount(page)));
-const wa = await page.evaluate(() => document.querySelector("a[href^='https://wa.me/']")?.getAttribute("href"));
-const waText = wa ? decodeURIComponent(new URL(wa).searchParams.get("text") ?? "") : "";
-check("enlace de WhatsApp al número de la sucursal", Boolean(wa) && new URL(wa).pathname === "/5215500000000");
-check("mensaje de WhatsApp: folio, ñ, «», &, saltos de línea, emoji", waText.includes(MOCK_FOLIO) && waText.includes("ñandú") && waText.includes("«") && waText.includes("& cía") && waText.includes("\n") && waText.includes("🔔"), waText.slice(0, 200));
-check("enlace de WhatsApp se abre en pestaña nueva y sin opener", await page.evaluate(() => { const a = document.querySelector("a[href^='https://wa.me/']"); return a?.target === "_blank" && /noopener|noreferrer/.test(a.rel); }));
-await page.reload({ waitUntil: "networkidle0" });
-await sleep(500);
-check("refresh conserva el comprobante (sessionStorage)", (await mainText(page)).includes("Agua natural"));
-const fresh = await newPage(await browser.createBrowserContext(), 390);
-await fresh.goto(`${BASE}/pedido/${MOCK_FOLIO}`, { waitUntil: "networkidle0" });
-const freshText = await mainText(fresh);
-check("otro navegador: sin comprobante ni datos del pedido (privacidad)", !freshText.includes("Agua natural") && !freshText.includes("Ñandú") && freshText.includes(MOCK_FOLIO));
-await fresh.browserContext().close();
-check(`ninguna petición a /api/pedidos llegó al servidor (${mockedOrderRequests} simuladas)`, realOrderRequests === 0 && mockedOrderRequests >= 4);
-// Limpieza: carrito vacío y sin comprobantes sintéticos.
-await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+check("/checkout redirige a /carrito", new URL(page.url()).pathname === "/carrito");
+check(`ninguna petición a /api/pedidos llegó al servidor (${mockedOrderRequests} simuladas)`, realOrderRequests === 0);
 await ctx.close();
 
 const issues = relevantConsole().filter((issue) => !/net::ERR_FAILED|Failed to load resource/.test(issue.text));

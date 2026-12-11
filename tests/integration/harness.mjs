@@ -54,12 +54,19 @@ export const USERS = {
   noprofile: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
 };
 
-/** Base nueva con migraciones + seed + usuarios sintéticos. */
-export async function createDatabase() {
+/**
+ * Base nueva con migraciones + seed + usuarios sintéticos.
+ * `until` (nombre de archivo): aplica solo las migraciones ANTERIORES a ese archivo; las
+ * demás se aplican después con `applyPendingMigrations()` (simula el despliegue sobre
+ * datos existentes, p. ej. pedidos históricos antes de la Fase 11).
+ */
+export async function createDatabase({ until = null } = {}) {
   const db = new PGlite({ extensions: { unaccent, btree_gist } });
   await db.exec(STUB);
   const dir = join(ROOT, "supabase", "migrations");
-  for (const file of readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()) {
+  const files = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
+  const pending = until ? files.filter((name) => name >= until) : [];
+  for (const file of files.filter((name) => !pending.includes(name))) {
     await db.exec(readFileSync(join(dir, file), "utf8"));
   }
   await db.exec(readFileSync(join(ROOT, "supabase", "seed.sql"), "utf8"));
@@ -88,7 +95,10 @@ export async function createDatabase() {
   }
 
   const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
-  return { db, as, one };
+  async function applyPendingMigrations() {
+    for (const file of pending.splice(0)) await db.exec(readFileSync(join(dir, file), "utf8"));
+  }
+  return { db, as, one, applyPendingMigrations };
 }
 
 /** Crea un pedido sintético con create_order (como anon) y devuelve su id. */

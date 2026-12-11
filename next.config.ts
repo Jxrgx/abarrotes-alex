@@ -60,6 +60,11 @@ const SEARCH_INDEXING_ENABLED = false;
 const nextConfig: NextConfig = {
   /* config options here */
   poweredByHeader: false,
+  // Fase 11: el pedido se hace por WhatsApp desde el carrito; el checkout anterior ya no
+  // existe. Enlaces viejos o marcadores a /checkout llevan al carrito (temporal: 307).
+  async redirects() {
+    return [{ source: "/checkout", destination: "/carrito", permanent: false }];
+  },
   async headers() {
     const headers = SEARCH_INDEXING_ENABLED
       ? securityHeaders

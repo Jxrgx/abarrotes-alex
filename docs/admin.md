@@ -521,3 +521,43 @@ Ver [notifications.md](notifications.md).
   los mensajes del Service Worker → aviso "Nuevo pedido ALEX-…" con "Ver pedido",
   `router.refresh()` y sonido discreto, una sola vez por pedido.
 - PWA: `/admin.webmanifest` (solo enlazado en `/admin`), `start_url: /admin`.
+
+## Pedidos por WhatsApp (Fase 11)
+
+Ver [whatsapp-order-flow.md](whatsapp-order-flow.md).
+
+### Dashboard: solicitudes vs. pedidos confirmados
+
+Una solicitud de WhatsApp «Pendiente de contacto» **no es una venta**: el cliente puede no
+haber enviado el mensaje y la tienda aún no lo aceptó. KPIs actuales:
+
+| KPI | Definición |
+| --- | --- |
+| **Solicitudes hoy** | Pedidos registrados hoy (zona del negocio), de cualquier origen y estado. Incluye cancelados (se indica cuántos). |
+| **Pendientes de contacto** | Pedidos `source = 'whatsapp'` en estado `new`, de cualquier fecha. |
+| **Pedidos pendientes** | Estados que requieren operación (`PENDING_ORDER_STATUSES`), cualquier fecha; **incluye** los pendientes de contacto. |
+| **Importe confirmado** | Suma de `orders.total` de hoy con estado distinto de `new` y `cancelled` (la tienda aceptó el pedido). Incluye el envío solo si se registró al confirmar. Sigue sin ser dinero cobrado. La pista muestra cuántos y el ticket promedio de esos pedidos. |
+
+`admin_dashboard` agrega `today.confirmed_orders`, `today.confirmed_amount`,
+`today.confirmed_average_ticket` y `awaiting_contact`; las claves anteriores (`amount`,
+`average_ticket`) siguen existiendo para la versión desplegada. «Pedidos recientes» y el
+listado muestran «Por confirmar» como cliente y «Por acordar» como entrega. No es el módulo
+financiero (fuera de alcance).
+
+### Listado y detalle
+
+- Estado «Pendiente de contacto» (badge ámbar) para `new` de WhatsApp; los demás estados
+  y los pedidos históricos sin cambios. Filtro de entrega **Por acordar**.
+- Detalle de WhatsApp: «Entrega por acordar» + «Pedido por WhatsApp»; aviso discreto «Los
+  datos de entrega y pago se coordinan por WhatsApp.» en lugar de Cliente/Pago vacíos; sin
+  enlaces `tel:`/WhatsApp al cliente.
+- **Confirmar pedido**: diálogo corto (Domicilio / Recoger sin preselección; costo de envío
+  opcional solo a domicilio) → Server Action `confirmWhatsAppOrder` → `confirm_order`.
+  Errores amigables: pedido cambiado (recarga), envío inválido (junto al campo), permisos.
+- **Registrar / Editar envío** (pedidos a domicilio no finalizados): acción discreta junto
+  al envío; diálogo de un campo → `setOrderShipping` → `set_order_shipping` (envío visto
+  para concurrencia; total recalculado en la base). El historial del detalle incluye los
+  cambios de envío (bitácora `order_shipping_history`).
+- `changeOrderStatus` traduce `ORD03`: «Primero confirma el pedido indicando si es a
+  domicilio o para recoger.»
+- Aviso en vivo: «Nueva solicitud de pedido ALEX-…».

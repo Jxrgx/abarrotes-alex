@@ -148,9 +148,11 @@ describe("despacho de push: secreto, reclamo único, sin PII y limpieza 404/410"
     const receipt = await createOrder();
     const first = await claim(receipt.order_id);
     const payload = first.rows[0].r;
-    assert.deepEqual(Object.keys(payload).sort(), ["delivery_type", "folio", "order_id", "subscriptions", "total"]);
+    // Fase 11: + source (sin PII) para distinguir «Nueva solicitud de pedido».
+    assert.deepEqual(Object.keys(payload).sort(), ["delivery_type", "folio", "order_id", "source", "subscriptions", "total"]);
     assert.equal(payload.folio, receipt.folio);
     assert.equal(payload.delivery_type, "delivery");
+    assert.equal(payload.source, "checkout");
     assert.doesNotMatch(JSON.stringify(payload), /Cliente Sintético|5500000000|Calle Ficticia|Colonia Sintética|Nota privada/);
     const endpoints = payload.subscriptions.map((s) => s.endpoint).sort();
     assert.deepEqual(endpoints, [endpoint("a1"), endpoint("b1")]);

@@ -1,5 +1,11 @@
 # Pedidos — creación segura (Fase 6A)
 
+> **Fase 11:** la tienda registra pedidos con `public.create_whatsapp_order` (sin datos
+> personales, subtotal esperado obligatorio) y el admin los confirma con
+> `public.confirm_order`. Ver la sección «Pedido por WhatsApp» al final y
+> [whatsapp-order-flow.md](whatsapp-order-flow.md). `create_order` (abajo) se conserva para
+> compatibilidad: ya no lo usa la app.
+
 Cómo se crea un pedido anónimo desde la tienda. La interfaz de checkout y
 WhatsApp llegan en la Fase 6B; esta fase define la operación segura que usarán.
 
@@ -267,3 +273,41 @@ responder (`after()`), reclama el envío del push en la base (como máximo una v
 también en reintentos `replayed`). Un fallo del push nunca cambia la respuesta del pedido.
 Pedidos creados por RPC directa (`create_order` sigue público, Fase 9A) no envían push, pero sí
 aparecen en el panel en vivo.
+
+## Pedido por WhatsApp (Fase 11)
+
+Migración `20261211000100_whatsapp_order_flow.sql`. Detalle: [whatsapp-order-flow.md](whatsapp-order-flow.md).
+
+- **`create_whatsapp_order(p_client_request_id, p_branch_id, p_items, p_expected_subtotal)`**:
+  misma autoridad que `create_order` (mismas validaciones de carrito, sucursal, productos
+  y disponibilidad vía `private.validate_order_cart`; `private.line_price` para normal,
+  promoción y mayoreo; folio de la sequence; una transacción; idempotencia por
+  `client_request_id` con manejo de carrera). Diferencias: `source = 'whatsapp'`; nombre,
+  teléfono, modalidad y pago **NULL**; el subtotal esperado es **obligatorio**
+  (`INVALID_REQUEST` si falta) y si difiere → `PRICE_CHANGED` con el subtotal real; sin
+  WhatsApp válido en la sucursal → `WHATSAPP_UNAVAILABLE` (no se registra).
+- **`POST /api/pedidos`** acepta solo `{ clientRequestId, branchId, items[{productId,
+  quantity}], expectedSubtotalCents }` (≤ 32 KB mientras dure la compatibilidad). Códigos: `CART_EMPTY`, `INVALID_CART`,
+  `INVALID_QUANTITY`, `INVALID_REQUEST` (400; `INVALID_CHECKOUT_DATA` solo en el formato
+  anterior); `BRANCH_UNAVAILABLE`,
+  `WHATSAPP_UNAVAILABLE`, `PRODUCT_UNAVAILABLE`, `PRODUCT_OUT_OF_STOCK`, `PRICE_CHANGED`
+  (409); `INTERNAL_ERROR` (500).
+- La respuesta (comprobante) agrega `source`; `deliveryType` y `paymentMethod` llegan `null`.
+- **Estados**: se reutiliza `new`, mostrado como «Pendiente de contacto» en pedidos de
+  WhatsApp. Con `delivery_type` NULL la máquina solo permite cancelar;
+  `update_order_status` responde `ORD03` al intentar avanzar. `confirm_order` define la
+  modalidad y pasa a `confirmed` en la misma transacción; la modalidad queda fija (`ORD04`).
+- **`confirm_order(p_order_id, p_delivery_type, p_shipping_cost)`**: solo admin, solo
+  pedidos de WhatsApp en `new`; envío opcional para domicilio (texto decimal ≥ 0, `ORD05`
+  si es inválido), 0 para recoger; `total = subtotal + envío` calculado en la base. Sin
+  privilegios nuevos sobre columnas de importes.
+- **`set_order_shipping(p_order_id, p_expected_shipping, p_shipping_cost)`**: registrar o
+  corregir el envío de un pedido **a domicilio no finalizado** después de confirmar (solo
+  admin; envío esperado para concurrencia → `ORD01`; `ORD05` importe inválido; `ORD06` no
+  es a domicilio; `ORD07` entregado/cancelado). Total recalculado en la base; bitácora en
+  `order_shipping_history`.
+- **Compatibilidad temporal**: `POST /api/pedidos` sigue aceptando el formato del checkout
+  anterior (detectado por `customer`/`delivery`/`payment`) y lo registra con `create_order`
+  conservando los datos. Retirar tras el despliegue.
+- Pedidos históricos (`source = 'checkout'`): intactos (probado aplicando la migración
+  sobre pedidos existentes en PGlite); siguen avanzando con `update_order_status`.

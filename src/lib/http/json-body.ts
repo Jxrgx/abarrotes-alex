@@ -47,7 +47,11 @@ function concat(chunks: Uint8Array[], length: number) {
   return out;
 }
 
-/** Límites: un pedido de 100 partidas con todos los textos al máximo cabe en ~25 KB. */
+/**
+ * Límites: un pedido de WhatsApp (Fase 11) solo lleva ids y cantidades (100 partidas
+ * ≈ 7 KB). Se conservan 32 KB mientras exista la compatibilidad temporal con el
+ * checkout anterior (100 partidas + todos los textos ≈ 25 KB). Al retirarla: 16 KB.
+ */
 export const ORDER_BODY_MAX_BYTES = 32 * 1024;
 /** 100 UUIDs + sucursal ≈ 4 KB. */
 export const CART_BODY_MAX_BYTES = 16 * 1024;

@@ -132,7 +132,8 @@ export function OrderAlerts() {
           className="pointer-events-auto flex w-full max-w-sm animate-in items-center gap-3 rounded-xl border border-primary-soft bg-popover py-2 pr-2 pl-4 text-sm shadow-overlay fade-in-0 slide-in-from-top-2 duration-200"
         >
           <BellRing className="size-5 shrink-0 text-primary" aria-hidden="true" />
-          <span className="flex-1 font-medium">Nuevo pedido{alert.folio ? ` ${alert.folio}` : ""}</span>
+          {/* Fase 11: todo pedido nuevo llega por WhatsApp como solicitud (aún sin confirmar). */}
+          <span className="flex-1 font-medium">Nueva solicitud de pedido{alert.folio ? ` ${alert.folio}` : ""}</span>
           <Link
             href={`/admin/pedidos/${alert.orderId}`}
             onClick={() => dismiss(alert.orderId)}

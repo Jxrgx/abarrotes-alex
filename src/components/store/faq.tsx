@@ -6,15 +6,15 @@ import { SectionHeader } from "./section-header";
 const FAQ_ITEMS = [
   {
     question: "¿Realizan entregas a domicilio?",
-    answer: "Sí. El costo de envío se confirma al procesar el pedido.",
+    answer: "Sí. Coordinamos contigo la entrega y el costo de envío por WhatsApp.",
   },
   {
     question: "¿Puedo recoger mi pedido?",
-    answer: "Sí, puedes seleccionar recoger en sucursal al realizar tu pedido.",
+    answer: "Sí. Al enviar tu pedido por WhatsApp, indícanos que pasarás a recogerlo; no tiene costo de envío.",
   },
   {
     question: "¿Qué métodos de pago aceptan?",
-    answer: "Inicialmente aceptamos pago en efectivo.",
+    answer: "Inicialmente aceptamos pago en efectivo. Lo acordamos contigo por WhatsApp.",
   },
   {
     question: "¿Qué ocurre si un producto está agotado?",

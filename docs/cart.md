@@ -115,9 +115,9 @@ lectura y no crea pedidos.
 | Agotado           | `is_available = false`                    | Badge "Agotado", sin aumentar, aviso para quitarlo       |
 | Ya no disponible  | No regresó (inactivo o no está en la sucursal) | Badge "Ya no disponible" + Eliminar (no se borra en silencio) |
 
-El subtotal general solo suma productos disponibles. "Continuar pedido" está
-deshabilitado en esta fase y además exige quitar agotados y no disponibles.
-No hay envío, impuestos ni total final: el envío se confirmará en el pedido.
+El subtotal general solo suma productos disponibles. «Realizar pedido por WhatsApp»
+(Fase 11) exige quitar agotados y no disponibles. No hay envío, impuestos ni total final:
+el envío se acuerda por WhatsApp.
 
 ## Multisucursal (futuro)
 
@@ -127,3 +127,16 @@ No hay envío, impuestos ni total final: el envío se confirmará en el pedido.
 - Si la sucursal del carrito deja de estar activa, todas las líneas quedan como
   "Ya no disponible" con un aviso.
 - Cuando exista selector de sucursal, cambiar de sucursal deberá revalidar el carrito.
+
+## Pedido por WhatsApp (Fase 11)
+
+El resumen del carrito termina con el botón verde **«Realizar pedido por WhatsApp»**
+(`components/cart/whatsapp-order-action.tsx`): registra el pedido con ids, cantidades y el
+subtotal visto, y abre WhatsApp con el resumen. Ya no existe `/checkout` (redirige aquí).
+El carrito se vacía **solo** después de un registro exitoso con comprobante guardado; ante
+cualquier error se conservan productos y cantidades. Detalle completo, estados del botón,
+idempotencia y apertura en móvil/PWA: [whatsapp-order-flow.md](whatsapp-order-flow.md).
+
+Nuevas claves en `localStorage` (sin precios del carrito ni datos personales):
+`abarrotes-alex:order-attempt` (id del intento, 30 min) y `abarrotes-alex:order-receipts`
+(comprobantes, máx. 5, 7 días). El carrito sigue guardando solo `productId` + `quantity`.

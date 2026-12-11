@@ -84,6 +84,7 @@ const ORDER = {
   id: FIXTURE_ORDER_ID,
   folio: "ALEX-QA0001",
   status: "new",
+  source: "checkout",
   delivery_type: "pickup",
   created_at: new Date().toISOString(),
   customer_name: "Cliente Sintético QA",
@@ -106,6 +107,41 @@ const ORDER = {
   order_status_history: [{ id: id("f7", 1), previous_status: null, new_status: "new", changed_by: null, created_at: new Date().toISOString() }],
 };
 
+// Fase 11: pedido de WhatsApp «Pendiente de contacto» (sin datos personales ni modalidad).
+export const FIXTURE_WHATSAPP_ORDER_ID = id("f9", 2);
+const WHATSAPP_ORDER = {
+  ...ORDER,
+  id: FIXTURE_WHATSAPP_ORDER_ID,
+  folio: "ALEX-QA0002",
+  source: "whatsapp",
+  delivery_type: null,
+  customer_name: null,
+  customer_phone: null,
+  payment_method: null,
+  order_items: ORDER.order_items.map((item, index) => ({ ...item, id: id("f8", 10 + index) })),
+  order_status_history: [{ id: id("f7", 2), previous_status: null, new_status: "new", changed_by: null, created_at: new Date().toISOString() }],
+};
+// Pedido de WhatsApp ya confirmado a domicilio con envío registrado (editor de envío).
+export const FIXTURE_CONFIRMED_ORDER_ID = id("f9", 3);
+const CONFIRMED_ORDER = {
+  ...WHATSAPP_ORDER,
+  id: FIXTURE_CONFIRMED_ORDER_ID,
+  folio: "ALEX-QA0003",
+  status: "confirmed",
+  delivery_type: "delivery",
+  shipping_cost: 20,
+  total: 154,
+  order_items: ORDER.order_items.map((item, index) => ({ ...item, id: id("f8", 20 + index) })),
+  order_status_history: [
+    { id: id("f7", 3), previous_status: null, new_status: "new", changed_by: null, created_at: "2026-01-01T10:00:00Z" },
+    { id: id("f7", 4), previous_status: "new", new_status: "confirmed", changed_by: null, created_at: "2026-01-01T10:05:00Z" },
+  ],
+  order_shipping_history: [
+    { id: id("f6", 1), previous_shipping_cost: null, new_shipping_cost: 20, changed_by: null, created_at: "2026-01-01T10:05:00Z" },
+  ],
+};
+const FIXTURE_ORDERS = { [FIXTURE_ORDER_ID]: ORDER, [FIXTURE_WHATSAPP_ORDER_ID]: WHATSAPP_ORDER, [FIXTURE_CONFIRMED_ORDER_ID]: CONFIRMED_ORDER };
+
 const TABLES = {
   catalog_items: CATALOG_ITEMS,
   categories: [{ ...CATEGORY, subcategories: [{ count: 1 }], subs: [{ products: [{ count: PRODUCTS.length }] }] }],
@@ -119,9 +155,10 @@ const TABLES = {
 export function fixtureResponse(url, { head = false, single = false, countExact = false } = {}) {
   const table = url.pathname.split("/")[3];
   if (table === "orders") {
-    // Solo el pedido de ejemplo (maybeSingle pide un arreglo); el resto va a la base real (vacía).
-    if (url.searchParams.get("id") !== `eq.${FIXTURE_ORDER_ID}`) return null;
-    return single ? json(ORDER) : json([ORDER]);
+    // Solo los pedidos de ejemplo (maybeSingle pide un arreglo); el resto va a la base real.
+    const order = FIXTURE_ORDERS[(url.searchParams.get("id") ?? "").replace(/^eq./, "")];
+    if (!order) return null;
+    return single ? json(order) : json([order]);
   }
   let rows = TABLES[table];
   if (!rows) return null;

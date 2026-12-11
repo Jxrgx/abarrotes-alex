@@ -21,6 +21,8 @@ export const buttonVariants = cva(
         ghost: "text-foreground hover:bg-accent active:bg-secondary",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive-strong active:bg-destructive-strong",
+        // Solo para enviar/abrir el pedido por WhatsApp (docs/design-system.md, Fase 11).
+        whatsapp: "bg-whatsapp text-whatsapp-foreground hover:bg-whatsapp-hover active:bg-whatsapp-active",
       },
       size: {
         default: "h-10 px-4 text-sm",

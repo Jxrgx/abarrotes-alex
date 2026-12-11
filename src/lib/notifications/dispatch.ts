@@ -17,7 +17,10 @@ export type ClaimedOrder = {
   orderId: string;
   folio: string;
   totalCents: number;
-  deliveryType: string;
+  /** null = pedido de WhatsApp sin modalidad acordada. */
+  deliveryType: string | null;
+  /** "whatsapp" | "checkout" (ausente antes de la Fase 11). */
+  source?: string | null;
   subscriptions: PushTarget[];
 };
 
@@ -99,7 +102,8 @@ async function defaultDeps(): Promise<PushDeps | null> {
         order_id: string;
         folio: string;
         total: string;
-        delivery_type: string;
+        delivery_type: string | null;
+        source?: string | null;
         subscriptions: PushTarget[];
       };
       return {
@@ -107,6 +111,7 @@ async function defaultDeps(): Promise<PushDeps | null> {
         folio: row.folio,
         totalCents: decimalToCents(row.total),
         deliveryType: row.delivery_type,
+        source: row.source ?? null,
         subscriptions: row.subscriptions,
       };
     },

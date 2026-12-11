@@ -17,6 +17,10 @@ PostgreSQL en Supabase. El esquema se define solo con migraciones SQL en
 | `20261103001000_promotions_integrity.sql` | Extensión `btree_gist`, exclusion constraint `promotions_no_overlap` y trigger `private.validate_promotion` (precio < normal, producto fijo) ([promotions.md](promotions.md)) |
 | `20261103001100_order_status_transitions.sql` | Máquina de estados de pedidos: `private.order_status_transition_allowed`, trigger `validate_status_transition` y `public.update_order_status` (concurrencia con estado esperado) ([orders.md](orders.md)) |
 | `20261103001200_order_search.sql` | `private.order_search_normalize` y columna generada `orders.customer_name_search` (búsqueda de pedidos sin acentos, conservando la ñ; [orders.md](orders.md)) |
+| `20261106000200_order_notifications.sql` | Suscripciones push, bandeja de eventos, Broadcast privado ([notifications.md](notifications.md)) |
+| `20261107000100…000200_catalog_items_*.sql` | Vista `catalog_items` del catálogo ([catalog.md](catalog.md)) |
+| `20261108000100_wholesale_prices.sql` | Precios por mayoreo y `private.line_price` ([wholesale.md](wholesale.md)) |
+| `20261211000100_whatsapp_order_flow.sql` | Fase 11: `orders.source`, datos del cliente/modalidad/pago opcionales solo en pedidos de WhatsApp, `create_whatsapp_order`, `confirm_order`, `set_order_shipping` + bitácora `order_shipping_history`, máquina de estados con modalidad NULL, dashboard ([whatsapp-order-flow.md](whatsapp-order-flow.md)) |
 
 ```bash
 npx supabase start        # requiere Docker
@@ -151,6 +155,11 @@ erDiagram
   (`numeric(10,3)` para permitir peso).
 - No se valida en BD que la suma de partidas = `orders.subtotal`; lo garantizará
   la operación server-side de creación de pedidos.
+- **Fase 11** (`orders.source`): `customer_name`, `customer_phone`, `delivery_type` y
+  `payment_method` admiten NULL **solo** en pedidos `whatsapp` (`orders_checkout_requires_customer`
+  exige los cuatro en `checkout`). Desconocido = NULL, nunca un valor inventado.
+  `orders_delivery_type_after_new`: sin modalidad solo `new` o `cancelled`.
+  `orders_delivery_address` exige dirección a domicilio solo en `checkout`.
 
 ## Estrategia multisucursal
 

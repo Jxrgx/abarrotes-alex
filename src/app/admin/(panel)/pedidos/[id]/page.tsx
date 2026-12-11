@@ -1,4 +1,4 @@
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { ArrowLeft, MessageCircle, MessagesSquare } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminLoadError } from "@/components/admin/admin-list";
 import { OrderStatusActions } from "@/components/admin/order-status-actions";
+import { OrderShippingEditor } from "@/components/admin/order-shipping-editor";
 import { OrderStatusBadge } from "@/components/admin/order-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { loadAdminSection } from "@/lib/admin/load";
@@ -14,7 +15,7 @@ import { type AdminOrderDetail, getAdminOrder } from "@/lib/admin/orders";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatBusinessDateTimeFull } from "@/lib/datetime";
 import { formatCents, formatPhone } from "@/lib/format";
-import { DELIVERY_TYPE_LABELS, isFinalStatus, ORDER_STATUS_LABELS } from "@/lib/orders/status";
+import { DELIVERY_TYPE_LABELS, isFinalStatus, orderStatusLabel, PENDING_DELIVERY_LABEL } from "@/lib/orders/status";
 
 export const metadata: Metadata = { title: "Detalle de pedido" };
 
@@ -45,6 +46,9 @@ async function OrderDetail({ params }: Pick<PageProps<"/admin/pedidos/[id]">, "p
   if (!order) notFound();
 
   const pending = !isFinalStatus(order.status);
+  // Fase 11: pedido de WhatsApp. Sin datos personales en el sistema (se acuerdan en el
+  // chat): no se muestran secciones vacías ni enlaces tel:/WhatsApp hacia el cliente.
+  const viaWhatsApp = order.source === "whatsapp";
   return (
     <article aria-labelledby="pedido-folio" className={pending ? "pb-24 lg:pb-0" : undefined}>
       {/* Lo operativo primero: folio, estado, cliente, entrega y la acción siguiente. */}
@@ -53,23 +57,31 @@ async function OrderDetail({ params }: Pick<PageProps<"/admin/pedidos/[id]">, "p
           <h1 id="pedido-folio" className="text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">
             {order.folio}
           </h1>
-          <OrderStatusBadge status={order.status} />
-          <Badge variant="neutral">{DELIVERY_TYPE_LABELS[order.deliveryType]}</Badge>
+          <OrderStatusBadge status={order.status} source={order.source} />
+          <Badge variant="neutral">
+            {order.deliveryType ? DELIVERY_TYPE_LABELS[order.deliveryType] : `Entrega ${PENDING_DELIVERY_LABEL.toLowerCase()}`}
+          </Badge>
+          {viaWhatsApp && <Badge variant="success">Pedido por WhatsApp</Badge>}
         </div>
         <p className="text-sm text-muted-foreground">
-          {order.customerName} · {formatBusinessDateTimeFull(order.createdAt)} · {order.branchName}
+          {[order.customerName, formatBusinessDateTimeFull(order.createdAt), order.branchName].filter(Boolean).join(" · ")}
         </p>
         <div className="hidden lg:block">
-          <OrderStatusActions orderId={order.id} folio={order.folio} status={order.status} deliveryType={order.deliveryType} variant="panel" />
+          <OrderStatusActions orderId={order.id} folio={order.folio} status={order.status} deliveryType={order.deliveryType} source={order.source} variant="panel" />
         </div>
         {!pending && (
           <p className="text-sm text-muted-foreground lg:hidden">Estado final: ya no se puede cambiar.</p>
         )}
       </header>
 
+      {viaWhatsApp ? (
+        <WhatsAppCoordination order={order} />
+      ) : (
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <Section title="Cliente">
           <p className="font-medium">{order.customerName}</p>
+          {order.customerPhone && (
+          <>
           <p className="tabular-nums">
             <a href={`tel:${order.customerPhone}`} className="inline-flex min-h-10 items-center text-primary underline-offset-4 hover:underline">
               {formatPhone(order.customerPhone)}
@@ -84,6 +96,8 @@ async function OrderDetail({ params }: Pick<PageProps<"/admin/pedidos/[id]">, "p
             <MessageCircle className="size-4" aria-hidden="true" />
             Escribir al cliente por WhatsApp
           </a>
+          </>
+          )}
         </Section>
 
         <Section title="Entrega">
@@ -109,6 +123,7 @@ async function OrderDetail({ params }: Pick<PageProps<"/admin/pedidos/[id]">, "p
           </Section>
         )}
       </div>
+      )}
 
       <Section title="Productos" className="mt-4">
         <ul className="divide-y divide-border-subtle">
@@ -131,7 +146,15 @@ async function OrderDetail({ params }: Pick<PageProps<"/admin/pedidos/[id]">, "p
         </ul>
         <dl className="mt-3 space-y-1.5 border-t pt-3 text-sm">
           <SummaryRow label="Subtotal">{formatCents(order.subtotalCents)}</SummaryRow>
-          <SummaryRow label="Envío">{order.shippingCents === null ? <span className="text-warning-strong">Por confirmar</span> : formatCents(order.shippingCents)}</SummaryRow>
+          <SummaryRow label="Envío">
+            <span className="inline-flex flex-wrap items-center justify-end gap-x-1">
+              {/* Fase 11: registrar/corregir el envío acordado (domicilio, pedido no finalizado). */}
+              {order.deliveryType === "delivery" && pending && (
+                <OrderShippingEditor orderId={order.id} folio={order.folio} shippingCents={order.shippingCents} />
+              )}
+              {order.shippingCents === null ? <span className="text-warning-strong">Por confirmar</span> : formatCents(order.shippingCents)}
+            </span>
+          </SummaryRow>
           <SummaryRow label={order.shippingCents === null ? "Total sin envío" : "Total"} strong>
             {formatCents(order.totalCents)}
           </SummaryRow>
@@ -141,10 +164,10 @@ async function OrderDetail({ params }: Pick<PageProps<"/admin/pedidos/[id]">, "p
 
       <Section title="Historial" className="mt-4">
         <ol className="space-y-3 border-l-2 border-border pl-4">
-          {order.history.map((entry) => (
+          {timeline(order).map((entry) => (
             <li key={entry.id} className="relative">
-              <span className="absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full bg-primary" aria-hidden="true" />
-              <p className="text-sm font-medium">{ORDER_STATUS_LABELS[entry.newStatus]}</p>
+              <span className={`absolute top-1.5 -left-[1.4rem] size-2.5 rounded-full ${entry.kind === "shipping" ? "bg-subtle-foreground" : "bg-primary"}`} aria-hidden="true" />
+              <p className="text-sm font-medium">{entry.kind === "status" ? orderStatusLabel(entry.newStatus, order.source) : shippingChangeLabel(entry.previousCents, entry.newCents)}</p>
               <p className="text-xs text-subtle-foreground">
                 <time dateTime={entry.createdAt}>{formatBusinessDateTimeFull(entry.createdAt)}</time> · {changedByLabel(entry.changedBy, admin.userId, admin.fullName)}
               </p>
@@ -153,9 +176,23 @@ async function OrderDetail({ params }: Pick<PageProps<"/admin/pedidos/[id]">, "p
         </ol>
       </Section>
 
-      {pending && <OrderStatusActions orderId={order.id} folio={order.folio} status={order.status} deliveryType={order.deliveryType} variant="bar" />}
+      {pending && <OrderStatusActions orderId={order.id} folio={order.folio} status={order.status} deliveryType={order.deliveryType} source={order.source} variant="bar" />}
     </article>
   );
+}
+
+// Historial: cambios de estado y de envío (bitácora auditable) en orden cronológico.
+function timeline(order: AdminOrderDetail) {
+  return [
+    ...order.history.map((entry) => ({ ...entry, kind: "status" as const })),
+    ...order.shippingHistory.map((entry) => ({ ...entry, kind: "shipping" as const })),
+  ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+function shippingChangeLabel(previous: number | null, next: number | null) {
+  if (next === null) return "Envío marcado por confirmar";
+  if (previous === null) return `Envío registrado: ${formatCents(next)}`;
+  return `Envío corregido: ${formatCents(previous)} → ${formatCents(next)}`;
 }
 
 // changed_by: NULL = Sistema (create_order). La RLS de profiles solo deja leer el propio
@@ -166,8 +203,30 @@ function changedByLabel(changedBy: string | null, currentUserId: string, current
   return "Otro administrador";
 }
 
+// Pedido de WhatsApp: un aviso discreto en lugar de secciones de cliente/pago vacías.
+// Tras confirmar, la modalidad acordada (y el envío, en el resumen de productos).
+function WhatsAppCoordination({ order }: { order: AdminOrderDetail }) {
+  return (
+    <section aria-label="Entrega y pago" className="mt-4 flex items-start gap-3 rounded-xl border bg-card p-4 md:p-5">
+      <MessagesSquare className="mt-0.5 size-5 shrink-0 text-success-strong" aria-hidden="true" />
+      <div className="space-y-1 text-sm">
+        <p className="text-muted-foreground">Los datos de entrega y pago se coordinan por WhatsApp.</p>
+        {order.deliveryType ? (
+          <p className="font-medium">
+            {order.deliveryType === "delivery" ? "Entrega a domicilio" : `Recoger en sucursal · ${order.branchName}`}
+          </p>
+        ) : (
+          <p className="text-subtle-foreground">
+            Al confirmar el pedido indicarás si es a domicilio o para recoger, y el envío si ya lo acordaron.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Payment({ order }: { order: AdminOrderDetail }) {
-  const method = order.paymentMethod === "cash" ? "Efectivo" : order.paymentMethod;
+  const method = order.paymentMethod === "cash" ? "Efectivo" : (order.paymentMethod ?? "Por confirmar");
   const change = order.cashAmountCents === null ? null : order.cashAmountCents - order.totalCents;
   return (
     <dl className="space-y-1 text-sm">

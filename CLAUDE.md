@@ -6,7 +6,9 @@
 - Búsqueda y filtros del catálogo: [docs/catalog.md](docs/catalog.md)
 - Carrito (formato, hidratación y frontera de seguridad): [docs/cart.md](docs/cart.md)
 - Creación segura de pedidos (`create_order`, errores, idempotencia): [docs/orders.md](docs/orders.md)
-- Checkout, confirmación y WhatsApp: [docs/checkout.md](docs/checkout.md)
+- **Pedido por WhatsApp (Fase 11, flujo actual)**: [docs/whatsapp-order-flow.md](docs/whatsapp-order-flow.md).
+  Registrar el pedido NO equivale a que el mensaje de WhatsApp se envió.
+- Checkout anterior (retirado; histórico): [docs/checkout.md](docs/checkout.md)
 - Autenticación y autorización del panel (`/admin`, roles, RLS): [docs/auth.md](docs/auth.md)
 - Panel administrativo (navegación, dashboard, métricas, zona horaria): [docs/admin.md](docs/admin.md)
 - Imágenes de producto (Storage, bucket, paths, procesamiento con sharp): [docs/storage.md](docs/storage.md)

@@ -28,6 +28,46 @@ describe("payload del push", () => {
   test("id inválido → error (nunca un enlace construido con datos externos)", () => {
     assert.throws(() => buildNewOrderPushPayload({ orderId: "../login", folio: "ALEX-1", totalCents: 1, deliveryType: "pickup" }));
   });
+
+  // Fase 11: pedido de WhatsApp = solicitud sin modalidad.
+  test("WhatsApp sin modalidad: «Nueva solicitud de pedido», folio y total, «Entrega por acordar»", () => {
+    const payload = buildNewOrderPushPayload({ orderId: ORDER_ID, folio: "ALEX-000001", totalCents: 2500, deliveryType: null, source: "whatsapp" });
+    assert.equal(payload.title, "Nueva solicitud de pedido");
+    assert.equal(payload.body, "ALEX-000001 · $25.00 · Entrega por acordar");
+    assert.doesNotMatch(payload.body, /domicilio|Recoger/);
+    assert.equal(payload.url, `/admin/pedidos/${ORDER_ID}`);
+  });
+
+  test("despacho con un pedido de WhatsApp: el payload enviado no inventa modalidad", async () => {
+    const sent: string[] = [];
+    const deps: PushDeps = {
+      claim: async () => ({ orderId: ORDER_ID, folio: "ALEX-000001", totalCents: 2500, deliveryType: null, source: "whatsapp", subscriptions: [target("a")] }),
+      finish: async () => {},
+      send: async (_target, payload) => {
+        sent.push(payload);
+        return 201;
+      },
+    };
+    const result = await dispatchNewOrderPush(ORDER_ID, deps);
+    assert.equal(result.status, "done");
+    assert.match(sent[0], /Nueva solicitud de pedido/);
+    assert.match(sent[0], /Entrega por acordar/);
+  });
+});
+
+describe("etiquetas de pedidos de WhatsApp", () => {
+  test("new → «Pendiente de contacto» solo en pedidos de WhatsApp; modalidad NULL → «Por acordar»", async () => {
+    const { deliveryTypeLabel, orderStatusLabel, canTransition, nextOrderStatus } = await import("../orders/status");
+    assert.equal(orderStatusLabel("new", "whatsapp"), "Pendiente de contacto");
+    assert.equal(orderStatusLabel("new", "checkout"), "Nuevo");
+    assert.equal(orderStatusLabel("confirmed", "whatsapp"), "Confirmado");
+    assert.equal(deliveryTypeLabel(null), "Por acordar");
+    assert.equal(deliveryTypeLabel("pickup"), "Recoger");
+    // Sin modalidad: solo cancelar por la máquina de estados; el avance es confirm_order.
+    assert.equal(canTransition(null, "new", "confirmed"), false);
+    assert.equal(canTransition(null, "new", "cancelled"), true);
+    assert.equal(nextOrderStatus(null, "new"), "confirmed");
+  });
 });
 
 describe("despacho del push", () => {

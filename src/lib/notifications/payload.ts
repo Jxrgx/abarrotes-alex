@@ -2,7 +2,7 @@ import { formatCents } from "@/lib/format";
 
 // Contenido de la notificación push de un pedido nuevo. SIN datos personales del
 // cliente (nombre, teléfono, dirección, referencias, notas): solo folio, total y tipo
-// de entrega. El detalle se consulta en el panel, con sesión de admin.
+// de entrega (o «Entrega por acordar»). El detalle se consulta en el panel, con sesión de admin.
 // Ver docs/notifications.md.
 
 export type NewOrderPush = {
@@ -23,17 +23,24 @@ const DELIVERY_LABELS: Record<string, string> = {
   pickup: "Recoger en sucursal",
 };
 
+// Fase 11: un pedido de WhatsApp es una SOLICITUD (el cliente aún debe enviar el
+// mensaje y la tienda confirmarlo) y su modalidad todavía no existe: nunca se muestra
+// «Entrega a domicilio» ni «Recoger en sucursal» si no se acordó.
 export function buildNewOrderPushPayload(order: {
   orderId: string;
   folio: string;
   totalCents: number;
-  deliveryType: string;
+  deliveryType: string | null;
+  source?: string | null;
 }): NewOrderPush {
   if (!UUID.test(order.orderId)) throw new Error("orderId inválido");
-  const delivery = DELIVERY_LABELS[order.deliveryType] ?? "Pedido";
+  const delivery = order.deliveryType ? (DELIVERY_LABELS[order.deliveryType] ?? "Pedido") : "Entrega por acordar";
+  const request = order.source === "whatsapp";
   return {
-    title: `Nuevo pedido ${order.folio}`,
-    body: `${formatCents(order.totalCents)} · ${delivery}`,
+    title: request ? "Nueva solicitud de pedido" : `Nuevo pedido ${order.folio}`,
+    body: request
+      ? `${order.folio} · ${formatCents(order.totalCents)} · ${delivery}`
+      : `${formatCents(order.totalCents)} · ${delivery}`,
     url: `/admin/pedidos/${order.orderId}`,
     tag: `pedido-${order.orderId}`,
     orderId: order.orderId,

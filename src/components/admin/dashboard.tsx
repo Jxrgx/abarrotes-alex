@@ -1,11 +1,12 @@
-import { Banknote, ChevronRight, ClipboardList, Clock, type LucideIcon, Receipt, Store } from "lucide-react";
+import { Banknote, ChevronRight, ClipboardList, Clock, type LucideIcon, MessagesSquare, Store } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { DashboardData } from "@/lib/admin/dashboard-data";
 import { formatBusinessDateTime } from "@/lib/datetime";
 import { formatCents } from "@/lib/format";
-import { DELIVERY_TYPE_LABELS } from "@/lib/orders/status";
+import { deliveryTypeLabel, PENDING_CUSTOMER_LABEL } from "@/lib/orders/status";
+import { cn } from "@/lib/utils";
 
 import { AdminLoadError } from "./admin-list";
 import { OrderStatusBadge } from "./order-status-badge";
@@ -24,15 +25,25 @@ export function DashboardView({ data, branchName }: { data: DashboardData; branc
           Indicadores de hoy
         </h2>
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {/* Fase 11: una solicitud (pendiente de contacto) no es una venta. Ver docs/admin.md. */}
           <Kpi
             icon={ClipboardList}
-            label="Pedidos hoy"
+            label="Solicitudes hoy"
             value={String(data.ordersToday)}
-            hint={data.cancelledToday > 0 ? `Incluye ${data.cancelledToday} cancelado${data.cancelledToday === 1 ? "" : "s"}` : "Recibidos hoy"}
+            hint={data.cancelledToday > 0 ? `Incluye ${data.cancelledToday} cancelada${data.cancelledToday === 1 ? "" : "s"}` : "Pedidos registrados hoy"}
           />
-          <Kpi icon={Banknote} label="Importe de pedidos" value={formatCents(data.amountTodayCents)} hint="Hoy, sin cancelados" />
-          <Kpi icon={Clock} label="Pedidos pendientes" value={String(data.pending)} hint="Por atender" />
-          <Kpi icon={Receipt} label="Ticket promedio" value={formatCents(data.averageTicketCents)} hint="Hoy, sin cancelados" />
+          <Kpi icon={MessagesSquare} label="Pendientes de contacto" value={String(data.awaitingContact)} hint="Por confirmar por WhatsApp" />
+          <Kpi icon={Clock} label="Pedidos pendientes" value={String(data.pending)} hint="Por atender (incluye por contactar)" />
+          <Kpi
+            icon={Banknote}
+            label="Importe confirmado"
+            value={formatCents(data.confirmedAmountTodayCents)}
+            hint={
+              data.confirmedToday > 0
+                ? `Hoy · ${data.confirmedToday} confirmado${data.confirmedToday === 1 ? "" : "s"} · ticket ${formatCents(data.confirmedAverageTicketCents)}`
+                : "Hoy · pedidos confirmados"
+            }
+          />
         </ul>
       </section>
 
@@ -104,14 +115,14 @@ function RecentOrders({ data }: { data: DashboardData }) {
                     {order.folio}
                   </Link>
                 </td>
-                <td className="max-w-48 truncate py-2.5 pr-3">{order.customerName}</td>
-                <td className="py-2.5 pr-3 text-muted-foreground">{DELIVERY_TYPE_LABELS[order.deliveryType]}</td>
+                <td className={cn("max-w-48 truncate py-2.5 pr-3", !order.customerName && "text-subtle-foreground")}>{order.customerName ?? PENDING_CUSTOMER_LABEL}</td>
+                <td className="py-2.5 pr-3 text-muted-foreground">{deliveryTypeLabel(order.deliveryType)}</td>
                 <td className="py-2.5 pr-3 text-right tabular-nums">
                   {formatCents(order.totalCents)}
                   {order.shippingPending && <span className="block text-xs text-subtle-foreground">+ envío</span>}
                 </td>
                 <td className="py-2.5 pr-3">
-                  <OrderStatusBadge status={order.status} />
+                  <OrderStatusBadge status={order.status} source={order.source} />
                 </td>
                 <td className="py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">
                   {formatBusinessDateTime(order.createdAt, data.todayStart)}
@@ -128,17 +139,17 @@ function RecentOrders({ data }: { data: DashboardData }) {
           <li key={order.id}>
             <Link
               href={`/admin/pedidos/${order.id}`}
-              aria-label={`Pedido ${order.folio}, ${order.customerName}`}
+              aria-label={`Pedido ${order.folio}, ${order.customerName ?? `cliente ${PENDING_CUSTOMER_LABEL.toLowerCase()}`}`}
               className="flex items-center gap-3 py-3"
             >
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold tabular-nums">{order.folio}</span>
-                  <OrderStatusBadge status={order.status} />
+                  <OrderStatusBadge status={order.status} source={order.source} />
                 </span>
-                <span className="mt-0.5 block truncate text-sm">{order.customerName}</span>
+                <span className={cn("mt-0.5 block truncate text-sm", !order.customerName && "text-subtle-foreground")}>{order.customerName ?? `Cliente: ${PENDING_CUSTOMER_LABEL}`}</span>
                 <span className="block text-xs text-subtle-foreground">
-                  {DELIVERY_TYPE_LABELS[order.deliveryType]} · {formatBusinessDateTime(order.createdAt, data.todayStart)}
+                  {deliveryTypeLabel(order.deliveryType)} · {formatBusinessDateTime(order.createdAt, data.todayStart)}
                 </span>
               </span>
               <span className="shrink-0 text-right">

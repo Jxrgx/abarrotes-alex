@@ -244,6 +244,48 @@ export type Database = {
           },
         ]
       }
+      order_shipping_history: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          id: string
+          new_shipping_cost: number | null
+          order_id: string
+          previous_shipping_cost: number | null
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          new_shipping_cost?: number | null
+          order_id: string
+          previous_shipping_cost?: number | null
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          new_shipping_cost?: number | null
+          order_id?: string
+          previous_shipping_cost?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_shipping_history_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_shipping_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_status_history: {
         Row: {
           changed_by: string | null
@@ -294,16 +336,17 @@ export type Database = {
           cash_amount: number | null
           client_request_id: string | null
           created_at: string
-          customer_name: string
+          customer_name: string | null
           customer_name_search: string | null
           customer_notes: string | null
-          customer_phone: string
-          delivery_type: Database["public"]["Enums"]["delivery_type"]
+          customer_phone: string | null
+          delivery_type: Database["public"]["Enums"]["delivery_type"] | null
           folio: string
           id: string
           neighborhood: string | null
-          payment_method: Database["public"]["Enums"]["payment_method"]
+          payment_method: Database["public"]["Enums"]["payment_method"] | null
           shipping_cost: number | null
+          source: Database["public"]["Enums"]["order_source"]
           status: Database["public"]["Enums"]["order_status"]
           subtotal: number
           total: number
@@ -316,16 +359,17 @@ export type Database = {
           cash_amount?: number | null
           client_request_id?: string | null
           created_at?: string
-          customer_name: string
+          customer_name?: string | null
           customer_name_search?: string | null
           customer_notes?: string | null
-          customer_phone: string
-          delivery_type: Database["public"]["Enums"]["delivery_type"]
+          customer_phone?: string | null
+          delivery_type?: Database["public"]["Enums"]["delivery_type"] | null
           folio?: string
           id?: string
           neighborhood?: string | null
-          payment_method?: Database["public"]["Enums"]["payment_method"]
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
           shipping_cost?: number | null
+          source?: Database["public"]["Enums"]["order_source"]
           status?: Database["public"]["Enums"]["order_status"]
           subtotal: number
           total: number
@@ -338,16 +382,17 @@ export type Database = {
           cash_amount?: number | null
           client_request_id?: string | null
           created_at?: string
-          customer_name?: string
+          customer_name?: string | null
           customer_name_search?: string | null
           customer_notes?: string | null
-          customer_phone?: string
-          delivery_type?: Database["public"]["Enums"]["delivery_type"]
+          customer_phone?: string | null
+          delivery_type?: Database["public"]["Enums"]["delivery_type"] | null
           folio?: string
           id?: string
           neighborhood?: string | null
-          payment_method?: Database["public"]["Enums"]["payment_method"]
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
           shipping_cost?: number | null
+          source?: Database["public"]["Enums"]["order_source"]
           status?: Database["public"]["Enums"]["order_status"]
           subtotal?: number
           total?: number
@@ -685,6 +730,14 @@ export type Database = {
         Args: { p_order_id: string; p_secret: string }
         Returns: Json
       }
+      confirm_order: {
+        Args: {
+          p_delivery_type: Database["public"]["Enums"]["delivery_type"]
+          p_order_id: string
+          p_shipping_cost?: string
+        }
+        Returns: Json
+      }
       create_order: {
         Args: {
           p_address?: string
@@ -703,6 +756,15 @@ export type Database = {
         }
         Returns: Json
       }
+      create_whatsapp_order: {
+        Args: {
+          p_branch_id: string
+          p_client_request_id: string
+          p_expected_subtotal: number
+          p_items: Json
+        }
+        Returns: Json
+      }
       finish_order_push: {
         Args: {
           p_failed_endpoints: string[]
@@ -717,6 +779,14 @@ export type Database = {
       save_push_subscription: {
         Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
         Returns: undefined
+      }
+      set_order_shipping: {
+        Args: {
+          p_expected_shipping: string | null
+          p_order_id: string
+          p_shipping_cost: string | null
+        }
+        Returns: Json
       }
       update_order_status: {
         Args: {
@@ -738,6 +808,7 @@ export type Database = {
         | "ready_for_pickup"
         | "delivered"
         | "cancelled"
+      order_source: "checkout" | "whatsapp"
       payment_method: "cash"
       pricing_type: "normal" | "promotion" | "wholesale"
       product_unit: "ml" | "L" | "g" | "kg" | "pieza"
@@ -881,6 +952,7 @@ export const Constants = {
         "delivered",
         "cancelled",
       ],
+      order_source: ["checkout", "whatsapp"],
       payment_method: ["cash"],
       pricing_type: ["normal", "promotion", "wholesale"],
       product_unit: ["ml", "L", "g", "kg", "pieza"],

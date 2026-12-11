@@ -22,9 +22,9 @@ y sus trade-offs siguen documentados abajo.
 
 | Superficie | Qué expone | Protección |
 | --- | --- | --- |
-| Tienda (`/`, `/productos`, `/carrito`, `/checkout`) | Catálogo público | Cliente público (anon) + RLS de solo lectura |
+| Tienda (`/`, `/productos`, `/carrito`; `/checkout` redirige al carrito desde la Fase 11) | Catálogo público | Cliente público (anon) + RLS de solo lectura |
 | `POST /api/carrito` | Precios/disponibilidad actuales | Solo lectura; JSON ≤ 16 KB; ≤ 100 UUID |
-| `POST /api/pedidos` | Crea pedidos | JSON ≤ 32 KB, Zod, y `create_order` como autoridad |
+| `POST /api/pedidos` | Registra pedidos de WhatsApp (sin datos personales); temporalmente también el formato del checkout anterior | JSON ≤ 32 KB, Zod por formato (detección explícita), y `create_whatsapp_order` / `create_order` como autoridad |
 | RPC `create_order` (llave pública) | Crea pedidos | Validación completa en la base, idempotencia (ver §3) |
 | `/pedido/[folio]` | Comprobante | **No consulta la base**: sale del `sessionStorage` de la pestaña; cualquier folio da la misma respuesta (sin enumeración) |
 | `/admin/login` + Supabase Auth | Login | Mensaje genérico, rate limit de Supabase, registro desactivado |
@@ -319,3 +319,32 @@ Ver [notifications.md](notifications.md).
 - CSP: se agregó solo `wss://<host exacto de Supabase>` en `connect-src`.
 - `VAPID_PRIVATE_KEY` y `PUSH_DISPATCH_SECRET`: secretos de servidor (Vercel Production,
   Sensitive). `NEXT_PUBLIC_VAPID_PUBLIC_KEY` es pública por diseño.
+
+## Fase 11: pedido por WhatsApp
+
+Ver [whatsapp-order-flow.md](whatsapp-order-flow.md).
+
+- **Superficie**: `create_whatsapp_order` (RPC pública, como `create_order`): valida
+  carrito (1–100, cantidades enteras 1–99, sin repetidos), sucursal activa con WhatsApp,
+  productos visibles y disponibles, precios en la base, subtotal esperado obligatorio,
+  idempotencia. `create_order` sigue pública por compatibilidad (recomendado revocarla a
+  anon tras el despliegue). `confirm_order` solo admin (`SECURITY DEFINER` acotada: un
+  pedido de WhatsApp en `new`, modalidad + envío validado + total calculado); el admin
+  **no** recibe privilegios de `UPDATE` sobre importes. RLS de `orders` sin cambios (sin
+  lectura pública). `/pedido/[folio]` sigue sin consultar la base.
+- **Envío posterior**: `set_order_shipping` (solo admin, acotada, bitácora auditable
+  `order_shipping_history` con RLS de solo lectura para admins).
+- **Compatibilidad temporal** con el checkout anterior en `/api/pedidos` (mismas
+  validaciones que antes); retirarla tras el despliegue reduce la superficie.
+- **PII**: los pedidos nuevos no guardan nombre, teléfono ni dirección; el comprobante del
+  navegador (`localStorage`, 7 días) tampoco. Menos datos personales que antes.
+- **Riesgo residual de spam (aceptado, pendiente de decisión)**: sin campos obligatorios,
+  una solicitud falsa solo requiere un carrito válido (≤ 32 KB; 16 KB al retirar la compatibilidad). Cada una consume un folio,
+  dispara un push y aparece «Pendiente de contacto» en el panel. No altera precios ni expone
+  datos. Mitigación actual: cancelar desde el panel; las falsas no llegan por WhatsApp. No se
+  implementó CAPTCHA, rate limiting ni interruptor de emergencia (requieren autorización;
+  opciones en §3–§5). Un rate limit solo en `/api/pedidos` se saltaría llamando la RPC
+  directamente (opción B de §3 lo resolvería).
+- **CSP**: sin cambios; abrir `wa.me` es navegación (`location.assign`), no la restringe CSP.
+- `npm run test:security` acepta `E2E_SKIP_DIRECT_SUPABASE=1` para omitir las solicitudes
+  directas a Supabase (todas inválidas) cuando contra producción solo se permite lectura.

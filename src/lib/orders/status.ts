@@ -51,6 +51,30 @@ export const DELIVERY_TYPE_LABELS: Record<Database["public"]["Enums"]["delivery_
 };
 
 export type DeliveryType = Database["public"]["Enums"]["delivery_type"];
+export type OrderSource = Database["public"]["Enums"]["order_source"];
+
+// ---------------------------------------------------------------------------
+// Pedidos de WhatsApp (Fase 11): se registran SIN datos personales ni modalidad. Lo
+// desconocido es NULL en la base; la UI lo muestra como pendiente, nunca lo inventa.
+
+/** Texto para un dato del cliente que se acuerda por WhatsApp. */
+export const PENDING_CUSTOMER_LABEL = "Por confirmar";
+/** Modalidad aún no acordada (delivery_type NULL). */
+export const PENDING_DELIVERY_LABEL = "Por acordar";
+
+/** Etiqueta corta de entrega para listados ("Domicilio", "Recoger" o "Por acordar"). */
+export function deliveryTypeLabel(deliveryType: DeliveryType | null) {
+  return deliveryType ? DELIVERY_TYPE_LABELS[deliveryType] : PENDING_DELIVERY_LABEL;
+}
+
+/**
+ * Etiqueta del estado según el origen. Un pedido de WhatsApp en `new` está registrado,
+ * pero no sabemos si el cliente envió el mensaje ni si la tienda lo aceptó: «Pendiente
+ * de contacto». El estado interno sigue siendo `new` (misma máquina de estados).
+ */
+export function orderStatusLabel(status: OrderStatus, source: OrderSource = "checkout") {
+  return source === "whatsapp" && status === "new" ? "Pendiente de contacto" : ORDER_STATUS_LABELS[status];
+}
 
 // ---------------------------------------------------------------------------
 // Máquina de estados (Fase 8E). ESPEJO de private.order_status_transition_allowed
@@ -67,8 +91,13 @@ export function isFinalStatus(status: OrderStatus) {
   return FINAL_ORDER_STATUSES.includes(status);
 }
 
-/** Siguiente estado operativo (avance), o null si es final. */
-export function nextOrderStatus(deliveryType: DeliveryType, status: OrderStatus): OrderStatus | null {
+/**
+ * Siguiente estado operativo (avance), o null si es final. Sin modalidad definida
+ * (pedido de WhatsApp sin confirmar) el avance es «Confirmar pedido», que en la base
+ * pasa por confirm_order (define la modalidad en la misma transacción).
+ */
+export function nextOrderStatus(deliveryType: DeliveryType | null, status: OrderStatus): OrderStatus | null {
+  if (deliveryType === null) return status === "new" ? "confirmed" : null;
   switch (status) {
     case "new":
       return "confirmed";
@@ -88,9 +117,11 @@ export function nextOrderStatus(deliveryType: DeliveryType, status: OrderStatus)
   }
 }
 
-export function canTransition(deliveryType: DeliveryType, from: OrderStatus, to: OrderStatus) {
+/** Espejo de private.order_status_transition_allowed (con modalidad NULL solo se cancela). */
+export function canTransition(deliveryType: DeliveryType | null, from: OrderStatus, to: OrderStatus) {
   if (isFinalStatus(from)) return false;
   if (to === "cancelled") return true;
+  if (deliveryType === null) return false;
   return nextOrderStatus(deliveryType, from) === to;
 }
 

@@ -11,6 +11,7 @@
 | `npm run test:e2e:funnel` | Recorrido de compra guiado a 390 px táctil (y 320/430/768/1440): hero, Agregar → barra "Ver mi pedido" (no tapa el footer, se oculta al escribir y bajo diálogos), carrito "Tu pedido", checkout por secciones (domicilio/recoger, numeración, errores con foco visible bajo el header) y confirmación con comprobante **sintético**. `/api/pedidos` se aborta (0 pedidos) | App corriendo, Chrome |
 | `npm run test:e2e:pagination` | Paginación con varias páginas sobre el catálogo semilla: Siguiente/Anterior, `aria-current`, primera/última deshabilitadas, sin repetidos, atrás/adelante/refresh, reset a página 1 al buscar u ordenar, **orden por precio global** entre páginas, página inexistente, carrito y móvil. Solo lectura | Instancia local con `QA_CATALOG_PAGE_SIZE=4` (`QA_CATALOG_PAGE_SIZE=4 npx next start -p 3102`) |
 | `npm run test:e2e:wholesale` | Precios por mayoreo sobre el catálogo **sintético** del modo `fixture`: tarjetas (oferta + mayoreo, rango acotado, agotado, por peso), stepper 1→2→3→2, anuncios `aria-live`, carrito 2→3→2→6→12 (subtotales al instante), `localStorage` sin precios, checkout (petición interceptada: solo ids y cantidades), confirmación con snapshot, 320–1440 y panel (editor de niveles, por peso, detalle del pedido) **sin guardar**. 0 datos creados | Instancia local con `fault-injection.mjs` en modo `fixture` (ver abajo) |
+| `npm run test:e2e:whatsapp` | **Pedido por WhatsApp (Fase 11)** sobre el catálogo sintético del modo `fixture`: CTA verde, errores (red, 500, `PRICE_CHANGED`, agotado, sin WhatsApp) sin vaciar el carrito, mismo `clientRequestId` en reintentos y recargas, doble clic = 1 petición, apertura única de `wa.me` en la misma pestaña sin `window.open`, mensaje exacto y codificación, vuelta a `/pedido/<folio>`, reapertura sin crear otro pedido, privacidad, 320–1440 y panel (detalle «Pendiente de contacto» y diálogo de confirmación **sin guardar**). `/api/pedidos` y `wa.me` se interceptan: **0 pedidos, 0 mensajes** | Instancia local con `fault-injection.mjs` en modo `fixture` |
 | `npm run test:e2e:notifications` | PWA y avisos de pedidos: manifest solo en el panel, Service Worker registrado sin pedir permiso, tarjeta de notificaciones y un push **sintético** entregado por Chrome (CDP) al SW (aviso en la app con el panel visible; notificación del sistema fuera). Sin pedidos ni pushes reales | App corriendo, Chrome, `.env.local` |
 | `npm run test:e2e:dialogs` | `AdminDialog` en todos los módulos (Nueva/Editar/Duplicar y confirmación) a 320, 375, 390 y 430 (táctil) y 768/1440 (modal), **solo lectura**: hoja anclada al fondo, una sola zona de scroll, título y acciones visibles, sin foco en campos de texto al abrir en táctil, Esc y retorno del foco, y **teclado y barra de iOS 26 simulados** (`visualViewport`/`innerHeight` reducidos). Chromium no reproduce Safari iOS: la prueba final es en un iPhone físico | App corriendo, Chrome, `.env.local` |
 | `npm run test:e2e:states` | Estados de error y vacíos con Supabase **simulado** caído o vacío (ver abajo) | Instancia local con `fault-injection.mjs` |
@@ -26,6 +27,10 @@
 seed, y agrega usuarios sintéticos (admin, admin2, employee, sin profile). `as(rol, sql)`
 ejecuta como ese rol dentro de una transacción (revertida salvo `persist: true`).
 `createSyntheticOrder()` crea pedidos con `create_order` y datos inventados.
+`createDatabase({ until: "<archivo>.sql" })` aplica solo las migraciones anteriores a ese
+archivo; `applyPendingMigrations()` aplica el resto (simula desplegar una migración sobre
+datos existentes; lo usa `whatsapp-orders.test.mjs` para probar que los pedidos históricos
+no cambian).
 
 ## E2E (`tests/e2e`)
 
@@ -86,3 +91,14 @@ el checkout no puede generar el id del intento.
 - Datos de prueba en la base remota: prefijo `__E2E__`, se dejan inactivos al terminar
   (catálogo sin DELETE) o se borran si la RLS lo permite (promociones).
 - Nunca `service_role`.
+
+## Fase 11 (pedido por WhatsApp)
+
+- El checkout se retiró: `storefront.mjs`, `funnel.mjs`, `wholesale.mjs`, `states.mjs` y
+  `security.mjs` ya no lo recorren; el flujo de pedido vive en `whatsapp-order.mjs`.
+- `storefront.mjs` (búsqueda y categorías) depende del **catálogo semilla**; no aplica al
+  modo `fixture` ni al catálogo real.
+- `npm run test:security` con `E2E_SKIP_DIRECT_SUPABASE=1` omite las solicitudes directas
+  a Supabase (para correr contra producción en modo solo lectura).
+- `fixture-data.mjs` incluye un pedido de WhatsApp sintético (`ALEX-QA0002`, sin datos
+  personales ni modalidad) para el QA visual del panel.

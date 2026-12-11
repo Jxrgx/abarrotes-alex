@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { countLabel, useCartCount } from "@/lib/cart/store";
 
-// Rutas de compra donde el siguiente paso ("Ver mi pedido") no es evidente. En /carrito,
-// /checkout y /pedido/* ya hay una acción propia.
+// Rutas de compra donde el siguiente paso ("Ver mi pedido") no es evidente. En /carrito
+// y /pedido/* ya hay una acción propia.
 const ROUTES = new Set(["/", "/productos"]);
 
 // Móvil: barra inferior con el siguiente paso cuando el carrito tiene productos.

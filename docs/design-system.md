@@ -272,3 +272,11 @@ patrón se repita, pero cuando se repita, conviértelo en componente.
 - [ ] ¿Parece Abarrotes Alex y no una plantilla genérica?
 
 Si alguna respuesta es "no", se ajusta antes de cerrar.
+
+## Acción de WhatsApp (Fase 11)
+
+Excepción explícita a la paleta azul, pedida por el dueño: **«Realizar pedido por
+WhatsApp»** y **«Abrir WhatsApp»** usan la variante de botón `whatsapp` (tokens
+`--whatsapp` #067647, `-hover`, `-active`, `-foreground` blanco; 5.7:1). Es la única
+acción verde de la tienda: ancho completo, 48 px de alto, icono de mensaje. No usar para
+otras acciones ni como color de marca.

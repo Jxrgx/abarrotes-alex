@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertCircle, ArrowRight, RefreshCw, ShoppingCart, Tag, Trash2 } from "lucide-react";
+import { AlertCircle, RefreshCw, ShoppingCart, Tag, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { OrderRegistered } from "@/components/order/order-registered";
 import { EmptyState } from "@/components/store/empty-state";
 import { ProductImage } from "@/components/store/product-image";
 import { Badge } from "@/components/ui/badge";
@@ -13,14 +14,20 @@ import { type CartLineStatus, priceRules, resolveCartLines } from "@/lib/cart/li
 import type { CartProductInfo, CartState } from "@/lib/cart/schema";
 import { announceCart, countLabel, dispatchCart, useCart } from "@/lib/cart/store";
 import { formatCents } from "@/lib/format";
+import type { OrderReceipt } from "@/lib/orders/schema";
 
 import { QuantityStepper } from "./quantity-stepper";
 import { useCartResolution } from "./use-cart-resolution";
+import { WhatsAppOrderAction } from "./whatsapp-order-action";
 
 export function CartView() {
   const cart = useCart();
-  const { resolution, loading, failed, retry } = useCartResolution(cart);
+  const { resolution, loading, failed, retry, refresh } = useCartResolution(cart);
+  // Pedido recién registrado: se muestra su comprobante (el carrito ya se vació) mientras
+  // se abre WhatsApp y al volver de él, sin pasar por el estado "carrito vacío".
+  const [registered, setRegistered] = useState<OrderReceipt | null>(null);
 
+  if (registered) return <OrderRegistered receipt={registered} opening headingLevel="h2" />;
   if (cart === null) return <CartSkeleton lines={2} />;
   if (cart.items.length === 0) {
     return (
@@ -39,7 +46,8 @@ export function CartView() {
   if (!resolution && failed) return <CartError onRetry={retry} />;
   if (!resolution) return <CartSkeleton lines={Math.min(cart.items.length, 4)} />;
 
-  const { lines, subtotalCents, payableCount, blocked, branchUnavailable } = resolveCartLines(cart, resolution);
+  const summary = resolveCartLines(cart, resolution);
+  const { lines, subtotalCents, payableCount, blocked, branchUnavailable } = summary;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
@@ -74,11 +82,15 @@ export function CartView() {
         </ul>
       </section>
 
-      <CartSummary
-        subtotalCents={subtotalCents}
-        payableCount={payableCount}
-        blocked={blocked}
-      />
+      <CartSummary subtotalCents={subtotalCents} payableCount={payableCount} blocked={blocked}>
+        <WhatsAppOrderAction
+          cart={cart}
+          summary={summary}
+          refreshing={loading}
+          refresh={refresh}
+          onRegistered={setRegistered}
+        />
+      </CartSummary>
     </div>
   );
 }
@@ -225,10 +237,12 @@ function CartSummary({
   subtotalCents,
   payableCount,
   blocked,
+  children,
 }: {
   subtotalCents: number;
   payableCount: number;
   blocked: boolean;
+  children: ReactNode;
 }) {
   return (
     <section
@@ -249,28 +263,10 @@ function CartSummary({
         </div>
       </dl>
       <p className="mt-2 text-sm text-muted-foreground">
-        Si eliges entrega a domicilio, la tienda te confirma el costo de envío. Recoger en sucursal no tiene costo.
+        Coordina la entrega de tu pedido y el pago directamente con nosotros por WhatsApp.
         {blocked && " El subtotal no incluye productos agotados o no disponibles."}
       </p>
-
-      {blocked && (
-        <p className="mt-3 text-sm text-destructive-strong">
-          Quita los productos agotados o no disponibles para continuar.
-        </p>
-      )}
-      {blocked ? (
-        <Button size="lg" className="mt-4 w-full" disabled>
-          Continuar pedido
-        </Button>
-      ) : (
-        <Link href="/checkout" className={buttonVariants({ size: "lg", className: "mt-4 w-full" })}>
-          Continuar pedido
-          <ArrowRight aria-hidden="true" />
-        </Link>
-      )}
-      <p className="mt-2 text-center text-xs text-muted-foreground">
-        Después eliges cómo recibirlo y confirmas tu pedido.
-      </p>
+      {children}
     </section>
   );
 }

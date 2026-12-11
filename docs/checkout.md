@@ -1,4 +1,14 @@
-# Checkout, confirmación y WhatsApp (Fase 6B)
+# Checkout, confirmación y WhatsApp (Fase 6B) — RETIRADO en la Fase 11
+
+> **Histórico.** Desde la Fase 11 el cliente no llena ningún formulario: el pedido se hace
+> por WhatsApp desde el carrito ([whatsapp-order-flow.md](whatsapp-order-flow.md)).
+> `/checkout` redirige a `/carrito`. Se eliminaron `checkout-view.tsx`,
+> `order-confirmation.tsx`, `checkout-form.ts` y su prueba. Se conservan, porque los
+> pedidos históricos dependen de ellos: `public.create_order` (pedidos con `source =
+> 'checkout'`, también para la app desplegada durante el cambio), los datos del cliente en
+> `orders` y su presentación en el panel, y la lectura de comprobantes antiguos de
+> `sessionStorage` en `/pedido/[folio]`. El resto de este documento describe la versión
+> anterior.
 
 Flujo: **Carrito → `/checkout` → `POST /api/pedidos` → `/pedido/[folio]` → WhatsApp.**
 La creación del pedido (validación, precios, folio, atomicidad) está en

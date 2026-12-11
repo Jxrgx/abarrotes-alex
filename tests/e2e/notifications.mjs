@@ -11,7 +11,8 @@ import { BASE, check, hasCreds, launch, login, newPage, relevantConsole, sleep, 
 if (!hasCreds()) throw new Error("Requiere ADMIN_TEST_EMAIL / ADMIN_TEST_PASSWORD en .env.local");
 
 const ORDER_ID = "00000000-0000-4000-8000-000000000999";
-const PUSH = { title: "Nuevo pedido ALEX-999999", body: "$15.00 · Recoger en sucursal", url: `/admin/pedidos/${ORDER_ID}`, tag: `pedido-${ORDER_ID}`, orderId: ORDER_ID, folio: "ALEX-999999" };
+// Fase 11: payload de una solicitud de WhatsApp (sin modalidad acordada).
+const PUSH = { title: "Nueva solicitud de pedido", body: "ALEX-999999 · $15.00 · Entrega por acordar", url: `/admin/pedidos/${ORDER_ID}`, tag: `pedido-${ORDER_ID}`, orderId: ORDER_ID, folio: "ALEX-999999" };
 
 const browser = await launch();
 try {
@@ -83,14 +84,14 @@ try {
 
   await page.bringToFront();
   await deliver();
-  await page.waitForFunction(() => /Nuevo pedido ALEX-999999/.test(document.body.innerText), { timeout: 10000 }).catch(() => null);
+  await page.waitForFunction(() => /Nueva solicitud de pedido ALEX-999999/.test(document.body.innerText), { timeout: 10000 }).catch(() => null);
   const banner = await page.evaluate(() => [...document.querySelectorAll("[role=status]")].map((e) => e.innerText).join(" "));
-  check("panel a la vista: aviso en la app «Nuevo pedido ALEX-999999» con «Ver pedido»", /Nuevo pedido ALEX-999999/.test(banner) && /Ver pedido/.test(banner), banner.slice(0, 200));
+  check("panel a la vista: aviso en la app «Nueva solicitud de pedido ALEX-999999» con «Ver pedido»", /Nueva solicitud de pedido ALEX-999999/.test(banner) && /Ver pedido/.test(banner), banner.slice(0, 200));
   check("panel a la vista: sin notificación del sistema duplicada", (await notifications()).length === 0, await notifications());
   check("el enlace del aviso lleva al pedido (ruta interna por id)", await page.evaluate((id) => Boolean([...document.querySelectorAll("a")].find((a) => a.getAttribute("href") === `/admin/pedidos/${id}`)), ORDER_ID));
   await deliver();
   await sleep(800);
-  check("el mismo pedido no avisa dos veces (dedupe)", await page.evaluate(() => (document.body.innerText.match(/Nuevo pedido ALEX-999999/g) ?? []).length === 1));
+  check("el mismo pedido no avisa dos veces (dedupe)", await page.evaluate(() => (document.body.innerText.match(/Nueva solicitud de pedido ALEX-999999/g) ?? []).length === 1));
 
   // Fuera del panel (tienda): el SW muestra la notificación del sistema.
   await page.goto(`${BASE}/productos`, { waitUntil: "networkidle0" });

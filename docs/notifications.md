@@ -230,3 +230,21 @@ servicios push (FCM, Mozilla…); el navegador no necesita `connect-src` hacia e
 - El panel no se actualiza solo: revisar la migración `20261106000200` aplicada y la
   consola (canal `admin:orders`).
 - Logs de Vercel: buscar `[push]` (sin datos personales).
+
+## Pedido por WhatsApp (Fase 11)
+
+Ver [whatsapp-order-flow.md](whatsapp-order-flow.md). Todo lo anterior (VAPID,
+suscripciones, bandeja con reclamo único, limpieza 404/410, `notificationclick`, Broadcast
+privado, deduplicación, sonido) se conserva. Cambios:
+
+- El registro ocurre en `create_whatsapp_order`; el mismo trigger `on_order_created` crea el
+  evento y el Broadcast. `PRICE_CHANGED` y cualquier error revierten ambos. Los reintentos
+  idempotentes no crean eventos nuevos.
+- `claim_order_push` devuelve además `source`. Payload de una solicitud de WhatsApp:
+  `{ title: "Nueva solicitud de pedido", body: "ALEX-000001 · $25.00 · Entrega por acordar" }`.
+  Sin modalidad **nunca** dice «Entrega a domicilio» ni «Recoger en sucursal». Pedidos del
+  checkout anterior conservan el formato previo. Sin PII.
+- Aviso del panel: «Nueva solicitud de pedido ALEX-…».
+- La sección «Checkout y WhatsApp» de arriba es histórica: el cliente ya no ve «¡Pedido
+  recibido!»; ve «Tu pedido está registrado» y se le pide enviar el mensaje (el registro no
+  garantiza que la tienda lo reciba).
