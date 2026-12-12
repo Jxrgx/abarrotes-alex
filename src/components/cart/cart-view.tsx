@@ -140,7 +140,7 @@ function CartLine({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             {info?.brandName && <p className="truncate text-xs text-subtle-foreground">{info.brandName}</p>}
-            <h3 className="line-clamp-2 text-sm leading-5 font-medium">
+            <h3 className="line-clamp-2 text-sm leading-5 font-medium [overflow-wrap:anywhere]">
               {info ? info.name : "Producto no disponible"}
             </h3>
             {info?.presentation && (
@@ -223,9 +223,16 @@ function CartLine({
               Cantidad: <span className="tabular-nums">{item.quantity}</span>
             </p>
           )}
-          <Button variant="ghost" className="px-3 text-muted-foreground" onClick={remove} aria-label={`Eliminar ${label}`}>
+          {/* Móvil: solo icono (target 40×40) para que la fila quepa desde 320 px; la
+              etiqueta accesible nombra el producto. Desde sm vuelve el texto. */}
+          <Button
+            variant="ghost"
+            className="size-10 px-0 text-muted-foreground sm:w-auto sm:px-3"
+            onClick={remove}
+            aria-label={`Eliminar ${label}`}
+          >
             <Trash2 aria-hidden="true" />
-            Eliminar
+            <span className="hidden sm:inline">Eliminar</span>
           </Button>
         </div>
       </div>
